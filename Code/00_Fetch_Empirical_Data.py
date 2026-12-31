@@ -2,11 +2,11 @@
 """
 00_Fetch_Empirical_Data.py
 Reproducible ETL script pulling empirical Baltic Sea fisheries, ecological,
-climate, and fiscal datasets from external archives and live public APIs:
+climate, and fiscal datasets from external archives and public online databases:
   1. Eurostat (fish_ld_main, fish_ca_atl27) -> prices (2018-2025), TPW landing volumes (2020-2024),
      Baltic Area 27.3.d catch shares, and Baltic SD 22-32 share of Area 27 catches (2015-2024)
-  2. ICES SAG API + local RAM Legacy v4.44 -> assessments, Blim/Bpa/FMSY, 2024 state calibration
-  3. ISIMIP3b Files CDO API v2 -> multi-GCM CMIP6 Baltic Sea tos & sos (1975-2100)
+  2. ICES Stock Assessment Graphs + local RAM Legacy v4.44 -> assessments, Blim/Bpa/FMSY, 2024 state calibration
+  3. ISIMIP3b CMIP6 archive -> multi-GCM CMIP6 Baltic Sea tos & sos (1975-2100)
   4. OECD FSE & GFW local databases -> national subsidies & Baltic EEZ effort context
 """
 
@@ -255,7 +255,7 @@ def fetch_eurostat() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. ICES SAG API + RAM LEGACY v4.44: Assessments & Reference Points
+# 2. ICES STOCK ASSESSMENT GRAPHS + RAM LEGACY v4.44: Assessments & Reference Points
 # ---------------------------------------------------------------------------
 def fetch_ices_and_calibrate() -> None:
     print("[2/4] Fetching ICES SAG Baltic assessments & calibrating with RAM Legacy...")
@@ -360,7 +360,7 @@ def fetch_ices_and_calibrate() -> None:
 # 3. ISIMIP3b CMIP6: Multi-GCM Baltic Sea tos & sos (1975-2100)
 # ---------------------------------------------------------------------------
 def fetch_isimip3b() -> None:
-    print("[3/4] Fetching ISIMIP3b CMIP6 Baltic Sea tos & sos via server-side CDO API v2...")
+    print("[3/4] Fetching ISIMIP3b CMIP6 Baltic Sea tos & sos from ISIMIP3b archive...")
     if ISIMIP_SCRIPTS.exists() and str(ISIMIP_SCRIPTS) not in sys.path:
         sys.path.insert(0, str(ISIMIP_SCRIPTS))
     try:

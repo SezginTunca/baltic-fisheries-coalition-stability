@@ -4,7 +4,7 @@ Replication codebase (`23` core R and Python scripts) for:
 
 > **Incentive-compatible transfers and flexible quotas turn welfare gains into stable Baltic Sea multispecies fisheries agreements under climate variability**
 
-**Note on data availability:** **Zero datasets, raw empirical extracts, simulation outputs, or manuscript files are redistributed in this repository.** All primary biological, climate, market, and policy datasets originate from public archives and live APIs (Eurostat, ICES Stock Assessment Graphs, RAM Legacy Stock Assessment Database, ISIMIP3b CMIP6, OECD Fisheries Support Estimates, Global Fishing Watch, and EU Quantitative Law databases) and can be retrieved locally using the Stage 0 scripts in [`Code/`](Code).
+**Note on data availability:** **Zero datasets, raw empirical extracts, simulation outputs, or manuscript files are redistributed in this repository.** All primary biological, climate, market, and policy datasets originate from public international archives and online statistical databases (Eurostat, ICES Stock Assessment Graphs, RAM Legacy Stock Assessment Database, ISIMIP3b CMIP6, OECD Fisheries Support Estimates, Global Fishing Watch, and EU Quantitative Law databases) and can be retrieved locally using the Stage 0 scripts in [`Code/`](Code).
 
 ---
 
@@ -62,20 +62,20 @@ Replication codebase (`23` core R and Python scripts) for:
 
 ## External Data Sources and Environment Variables
 
-The Stage 0 ETL scripts query public APIs directly (Eurostat JSON-stat API and ICES Stock Assessment Graphs API) and read locally downloaded third-party archives via optional environment variables (defaulting to `./external_data/`):
+The Stage 0 data-preparation scripts retrieve public records directly from online statistical repositories (Eurostat and ICES Stock Assessment Graphs) and read locally downloaded third-party archives via optional environment variables (defaulting to `./external_data/`):
 
 | Environment Variable | Used By | External Archive / Source |
 | :--- | :--- | :--- |
 | `RAM_LEGACY_RDS_PATH` | `00_Extract_RAM_Legacy.R` | RAM Legacy Stock Assessment Database v4.44 (`v4.44.rds`) |
 | `EU_QUANT_LAW_DB_ROOT` | `00_Extract_EU_Law_and_Baltic_Market.R` | Fjelstul EU Quantitative Law Databases (`euip`, `eusa`, `evoeu`) |
-| `ISIMIP_CLIENT_DIR` | `00_Fetch_Empirical_Data.py` | ISIMIP Files CDO API v2 helper directory (`isimip_client`) |
+| `ISIMIP_CLIENT_DIR` | `00_Fetch_Empirical_Data.py` | ISIMIP Files data-retrieval helper directory (`isimip_client`) |
 | `OECD_FSE_CSV` | `00_Fetch_Empirical_Data.py` | OECD Fisheries Support Estimate (FSE) country panel CSV |
 | `GFW_EEZ_CSV` | `00_Fetch_Empirical_Data.py` | Global Fishing Watch EEZ apparent fishing effort CSV |
 | `BALTIC_EXTERNAL_DB_ROOT` | `00_Fetch_Empirical_Data.py` | Optional base folder overriding `./external_data` for the three Python paths above |
 
-Live API endpoints queried by `Code/00_Fetch_Empirical_Data.py`:
-- **Eurostat:** `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/fish_ld_main` and `fish_ca_atl27`
-- **ICES SAG:** `https://sag.ices.dk/SAG_API/api/SummaryTable` and `FishStockReferencePoints`
+Public online databases accessed by `Code/00_Fetch_Empirical_Data.py`:
+- **Eurostat:** `fish_ld_main` and `fish_ca_atl27` (<https://ec.europa.eu/eurostat/data/database>)
+- **ICES Stock Assessment Graphs:** Baltic sprat, herring, and cod summary tables and reference points (<https://www.ices.dk/data/assessment-tools/Pages/stock-assessment-graphs.aspx>)
 
 ---
 
