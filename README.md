@@ -1,10 +1,10 @@
 # Incentive-Compatible Transfers and Flexible Quotas in Baltic Sea Multispecies Fisheries
 
-Replication codebase (`23` core R and Python scripts) for:
+Replication codebase (`23` core R and Python scripts) and publication figures (`6` main + `11` supplementary figures in PNG and vector PDF) for:
 
 > **Incentive-compatible transfers and flexible quotas turn welfare gains into stable Baltic Sea multispecies fisheries agreements under climate variability**
 
-**Note on data availability:** **Zero datasets, raw empirical extracts, simulation outputs, or manuscript files are redistributed in this repository.** All primary biological, climate, market, and policy datasets originate from public international archives and online statistical databases (Eurostat, ICES Stock Assessment Graphs, RAM Legacy Stock Assessment Database, ISIMIP3b CMIP6, OECD Fisheries Support Estimates, Global Fishing Watch, and EU Quantitative Law databases) and can be retrieved locally using the Stage 0 scripts in [`Code/`](Code).
+**Note on data availability:** **Zero datasets, raw empirical extracts, tabular simulation outputs, or manuscript files are redistributed in this repository.** Publication figures (`Results/Figures/`) are shared alongside the replication scripts for reference. All primary biological, climate, market, and policy datasets originate from public international archives and online statistical databases (Eurostat, ICES Stock Assessment Graphs, RAM Legacy Stock Assessment Database, ISIMIP3b CMIP6, OECD Fisheries Support Estimates, Global Fishing Watch, and EU Quantitative Law databases) and can be retrieved locally using the Stage 0 scripts in [`Code/`](Code).
 
 ---
 
@@ -16,31 +16,49 @@ Replication codebase (`23` core R and Python scripts) for:
 ├── LICENSE
 ├── README.md
 ├── requirements.txt
-└── Code/
-    ├── 00_Model_Core.R
-    ├── 00_Solver_Helpers.R
-    ├── 00_Plot_Theme.R
-    ├── 00_Run_All.R
-    ├── 00_Audit_Checks.R
-    ├── 00_Extract_RAM_Legacy.R
-    ├── 00_Extract_EU_Law_and_Baltic_Market.R
-    ├── 00_Fetch_Empirical_Data.py
-    ├── 00_Prepare_Matched_Prices.py
-    ├── 01_Extract_Coalition_Payoffs.R
-    ├── 02_Bargaining_and_Stability.R
-    ├── 03_Visualize_Results.R
-    ├── 04_Generate_Supporting_Info.R
-    ├── 05_TimeSeries_Outputs.R
-    ├── 06_Visualize_TimeSeries.R
-    ├── 07_Sensitivity_and_Robustness.R
-    ├── 08_Modern_Prices_and_RelativeStability.R
-    ├── 09_ICES_Precautionary_and_PostCollapse.R
-    ├── 10_ISIMIP3b_Transient_IDP_Stability.R
-    ├── 11_OECD_Subsidies_and_Fiscal_Feasibility.R
-    ├── 12_Regenerate_Clean_Figures_and_Tables.R
-    ├── 13_Export_Consolidated_Workbooks.py
-    └── 17_Empirical_Validation_and_Joint_Policy.R
+├── Code/
+│   ├── 00_Model_Core.R
+│   ├── 00_Solver_Helpers.R
+│   ├── 00_Plot_Theme.R
+│   ├── 00_Run_All.R
+│   ├── 00_Audit_Checks.R
+│   ├── 00_Extract_RAM_Legacy.R
+│   ├── 00_Extract_EU_Law_and_Baltic_Market.R
+│   ├── 00_Fetch_Empirical_Data.py
+│   ├── 00_Prepare_Matched_Prices.py
+│   ├── 01_Extract_Coalition_Payoffs.R
+│   ├── 02_Bargaining_and_Stability.R
+│   ├── 03_Visualize_Results.R
+│   ├── 04_Generate_Supporting_Info.R
+│   ├── 05_TimeSeries_Outputs.R
+│   ├── 06_Visualize_TimeSeries.R
+│   ├── 07_Sensitivity_and_Robustness.R
+│   ├── 08_Modern_Prices_and_RelativeStability.R
+│   ├── 09_ICES_Precautionary_and_PostCollapse.R
+│   ├── 10_ISIMIP3b_Transient_IDP_Stability.R
+│   ├── 11_OECD_Subsidies_and_Fiscal_Feasibility.R
+│   ├── 12_Regenerate_Clean_Figures_and_Tables.R
+│   ├── 13_Export_Consolidated_Workbooks.py
+│   └── 17_Empirical_Validation_and_Joint_Policy.R
+└── Results/
+    └── Figures/
+        ├── Fig1_Simplex_and_Side_Payments.{png,pdf}
+        ├── Fig2_Biomass_Trajectories_NC_vs_GC.{png,pdf}
+        ├── Fig3_Sensitivity_Phase_Atlas.{png,pdf}
+        ├── Fig4_RelativeStability_Frontier.{png,pdf}
+        ├── Fig5_ISIMIP3b_Transient_IDP.{png,pdf}
+        ├── Fig6_Proposition2_Horizon_and_Fiscal.{png,pdf}
+        └── FigS1..FigS11_*.{png,pdf}
 ```
+
+---
+
+## Publication Figures
+
+All 6 main manuscript figures and 11 supplementary figures are provided in both high-resolution PNG and vector PDF formats in [`Results/Figures/`](Results/Figures):
+
+- **Main figures:** [`Fig1`](Results/Figures/Fig1_Simplex_and_Side_Payments.png) (Simplex & Side Payments), [`Fig2`](Results/Figures/Fig2_Biomass_Trajectories_NC_vs_GC.png) (Biomass Trajectories NC vs. GC), [`Fig3`](Results/Figures/Fig3_Sensitivity_Phase_Atlas.png) (Sensitivity & Phase Atlas), [`Fig4`](Results/Figures/Fig4_RelativeStability_Frontier.png) (Relative Stability Frontier), [`Fig5`](Results/Figures/Fig5_ISIMIP3b_Transient_IDP.png) (ISIMIP3b Transient IDP Stability), [`Fig6`](Results/Figures/Fig6_Proposition2_Horizon_and_Fiscal.png) (Proposition 2 Horizon & Fiscal Feasibility).
+- **Supplementary figures:** `FigS1`–`FigS11` in [`Results/Figures/`](Results/Figures).
 
 ---
 

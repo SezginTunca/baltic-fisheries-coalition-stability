@@ -1,6 +1,8 @@
-# Datasets, model outputs, and manuscript deliverables (never commit)
+# Datasets, numeric model outputs, and manuscript deliverables (never commit)
 Data/
-Results/
+Results/*
+!Results/Figures/
+Results/Figures/*
 Manuscript_Source/
 References/
 Submission/
@@ -31,6 +33,10 @@ Code/jem_style_blocks.py
 *.png
 *.eps
 *.svg
+
+# Allow publication figures (PNG + vector PDF) inside Results/Figures/
+!Results/Figures/*.png
+!Results/Figures/*.pdf
 
 # Python / R / OS session artifacts
 Code/.Rapp.history
