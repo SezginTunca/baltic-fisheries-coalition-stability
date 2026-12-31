@@ -175,7 +175,10 @@ coal_only_res <- parallel::mclapply(names(SCENARIO_PARAMS), function(sc) {
 stopifnot(length(coal_only_res) == 3, !any(vapply(coal_only_res, inherits, logical(1), "try-error")))
 out_rows <- c(out_rows, lapply(coal_only_res, `[[`, "row"))
 
-# 3. Symmetric Statutory Limit Mortality Caps (EU Baltic MAP statutory TAC shares of F_lim)
+# 3. Symmetric Statutory Limit Mortality Caps (EU Baltic MAP Regulation (EU) 2016/1139, Section 2.4 & 4.2).
+# Endogenous total limit mortalities F_lim are extracted from the Blim-compliant grand coalition (t >= 10,
+# R columns 11:81) and apportioned by historical catch shares bar_F_{i,n}^MAP = s_bar_{i,n} * F_i^lim.
+# Independent outsiders face their national cap bar_F, whereas cooperating pairs pool sum(bar_F[pair]).
 cat("Running Symmetric statutory limit mortality caps across all 5 coalition structures...\n")
 solve_sym_map_game <- function(Td, Sd, par_gc_lim, sc_label = "") {
   F_lim <- c(sum(par_gc_lim[1:3]), sum(par_gc_lim[4:6]), sum(par_gc_lim[7:9]))
@@ -252,6 +255,8 @@ sym_rows <- parallel::mclapply(coal_only_res, function(item) {
   sp <- SCENARIO_PARAMS[[sc]]
   sym_res <- solve_sym_map_game(sp$Tdif, sp$Sdif, item$par_gc, sc)
   stopifnot(sym_res$max_dev_meur < 0.05)
+  # Persist exact Cool (S1) symmetric-cap payoffs for Script 03 Figure 1a Panel 4 (0.0000 M EUR drift)
+  if (sc == "S1") saveRDS(sym_res$payoffs, "Results/.canonical_sym_s1_payoffs.rds")
   st_sym <- summarize_pfg_stability(sym_res$payoffs)
   gc_v2_total <- sum(payoffs_v2[payoffs_v2$Scenario == sc & payoffs_v2$Structure == "GC", c("Denmark_NPV", "Poland_NPV", "Sweden_NPV")])
 
@@ -370,8 +375,9 @@ pc_rows <- parallel::mclapply(names(SCENARIO_PARAMS), function(sc) {
     stringsAsFactors = FALSE
   )
 
-  # 6. Persistent cod collapse & EU statutory bycatch moratorium:
-  # cod_prod_mult = 0.22 traps cod below Blim = 133 kt; cod bycatch F capped at F_c <= 0.015 (shared proportional caps within coalitions)
+  # 6. Persistent cod collapse & EU statutory bycatch moratorium (Council Regs 2023/2638, 2024/2903, 2025/2454):
+  # Scaling (a_{ch}, b_{c,S}) by cod_prod_mult = 0.22 traps Eastern Baltic cod below Blim = 133 kt;
+  # pooled statutory block caps enforce sum_{n in S} F_{c,n} <= 0.015 * sum_{n in S} s_bar_{c,n} (F_c^tot <= 0.015).
   F_cap_bycatch <- c(rep(1.0, 6), 0.015 * RS_SHARES[7:9])
   eq_mor <- solve_regime_equilibria(
     Td = sp$Tdif, Sd = sp$Sdif, x0_override = x0_2024,

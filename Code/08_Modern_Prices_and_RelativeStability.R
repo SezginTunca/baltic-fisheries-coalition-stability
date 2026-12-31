@@ -188,11 +188,11 @@ mod_res <- parallel::mclapply(seq_len(nrow(tasks)), function(idx) {
 stopifnot(length(mod_res) == nrow(tasks), !any(vapply(mod_res, inherits, logical(1), "try-error")))
 
 # 1b. Joint Baltic-calibrated dockside prices + persistent cod collapse & EU bycatch moratorium (BS, S1, S2)
-x0_2024 <- c(
-  log(1485000 / exp(13.06)),
-  log(726000 / exp(13.68)),
-  log(66541 / exp(11.98))
-)
+# Use the exact ICES/RAM composite 2023-2024 post-collapse state from Data/ices_reference_points.csv
+# (consistent with 09_ICES_Precautionary_and_PostCollapse.R; strictly non-negative linear BALMAR indices).
+ref_ices <- read.csv("Data/ices_reference_points.csv", stringsAsFactors = FALSE)
+x0_2024 <- setNames(ref_ices$x0_Init_BALMAR, ref_ices$Species)[c("Sprat", "Herring", "Cod")]
+stopifnot(length(x0_2024) == 3, all(is.finite(x0_2024)), all(x0_2024 > 0))
 p_dock <- regimes_cfg[["Baltic-calibrated dockside (2020-2024, 2012 EUR, 1.20x cost)"]]$pr
 cm_dock <- regimes_cfg[["Baltic-calibrated dockside (2020-2024, 2012 EUR, 1.20x cost)"]]$cm
 F_cap_bycatch <- c(rep(1.0, 6), 0.015 * RS_SHARES$cod)
@@ -308,8 +308,15 @@ write.csv(mod_df, "Results/Modern_Prices_Stability.csv", row.names = FALSE)
 
 modern_eq_cache <- list()
 for (item in mod_res) modern_eq_cache[[item$key]] <- list(eq = item$eq, st = item$st)
+# Persist canonical payoffs for downstream Script 11 so all tables share exact identical equilibria
+canonical_payoffs <- lapply(modern_eq_cache, function(z) list(payoffs = z$eq$payoffs, max_dev_meur = z$eq$max_dev_meur))
+saveRDS(canonical_payoffs, "Results/.canonical_modern_payoffs.rds")
 
-# 2. EU-CFP Relative Stability & Bounded Quota-Swap Frontier (eta in {0, 0.25, 0.50, 0.75, 1.00})
+# 2. EU-CFP Article 16(8) Relative Stability & Bounded Quota-Exchange Frontier (Section 2.4 & 4.1).
+# Under eta = 0, national fishing shares remain locked to 2015-2024 Eurostat Baltic shares s_bar_{i,n}.
+# For 0 < eta < 1, additive corridors enforce |F_{i,n}/F_i^tot - s_bar_{i,n}| <= eta (clamped to [0, 1]),
+# while proportional corridors enforce (1 - eta)*s_bar_{i,n} <= F_{i,n}/F_i^tot <= (1 + eta)*s_bar_{i,n}.
+# Retained pelagic landings average operational years t = 1..80 and divide kg by 1e6 to report kt.
 solve_bounded_rs_gc <- function(eta, Td, Sd, p_ovr, cm_ovr, corridor_mode = "additive") {
   alpha_vec <- c(RS_SHARES$sprat, RS_SHARES$herring, RS_SHARES$cod)
   if (eta == 0) {
@@ -407,6 +414,8 @@ if (!incremental) {
     ser_nc <- compute_fleet_series(ssb_nc, x_nc, price_override = p_ovr, cost_mult = cm_ovr)
     nc_pl_se_pel_kt <- mean((ser_nc$PL$Ls + ser_nc$PL$Lh + ser_nc$SE$Ls + ser_nc$SE$Lh)[-1]) / 1e6
 
+    # Evaluate constrained grand-coalition worth against unconstrained unilateral outsider payoffs FR_n:
+    # this directly tests whether a corridor-restricted treaty still deters unconstrained free-riding.
     res <- solve_bounded_rs_gc(eta, sp$Tdif, sp$Sdif, p_ovr, cm_ovr)
     surplus <- res$total - sum(nc_pay)
     eff_loss_pct <- 100 * (gc_uncon_total - res$total) / gc_uncon_total
@@ -492,22 +501,45 @@ sweep_rows <- parallel::mclapply(seq_along(sweep_tasks), function(idx) {
       fr_vec <- cch$st$FR
       gc_uncon <- cch$st$GC_Total
     }
-    res <- solve_bounded_rs_gc(tk$Eta, sp$Tdif, sp$Sdif, p_ovr, cm_ovr, corridor_mode = tk$Mode)
-    pfg_slack <- res$total - sum(fr_vec)
-    surplus <- res$total - sum(nc_pay)
-    eff_loss <- 100 * (gc_uncon - res$total) / gc_uncon
-    ir_viol <- sum(res$pay < nc_pay - 1e-3)
-    dk_req_tr <- if (pfg_slack > 0) (fr_vec[["DK"]] + pfg_slack / 3 - res$pay[["DK"]]) / 1e6 else NA_real_
-    rel_pct <- 100 * pfg_slack / res$total
-    core_ok <- (pfg_slack >= -1e-3)
+    if (tk$Mode == "additive" && exists("front_df")) {
+      fr_row <- front_df[front_df$Price_Regime == tk$Reg & front_df$Scenario == "BS" & abs(front_df$Swap_Flex_eta - tk$Eta) < 1e-6, ]
+      stopifnot(nrow(fr_row) == 1)
+      res <- list(total = fr_row$GC_Total_MEUR * 1e6, pl_pel_kt = fr_row$PL_Pelagic_Catch_kt, se_pel_kt = fr_row$SE_Pelagic_Catch_kt)
+      pfg_slack <- fr_row$PFG_Slack_MEUR * 1e6
+      surplus <- fr_row$Surplus_MEUR * 1e6
+      eff_loss <- fr_row$Eff_Loss_vs_Uncon_Pct
+      ir_viol <- fr_row$IR_Violations
+      dk_req_tr <- if (pfg_slack > 0) (fr_vec[["DK"]] + pfg_slack / 3 - fr_row$DK_Pay_MEUR * 1e6) / 1e6 else NA_real_
+      rel_pct <- 100 * pfg_slack / res$total
+      core_ok <- (pfg_slack >= -1e-3)
+    } else {
+      res <- solve_bounded_rs_gc(tk$Eta, sp$Tdif, sp$Sdif, p_ovr, cm_ovr, corridor_mode = tk$Mode)
+      pfg_slack <- res$total - sum(fr_vec)
+      surplus <- res$total - sum(nc_pay)
+      eff_loss <- 100 * (gc_uncon - res$total) / gc_uncon
+      ir_viol <- sum(res$pay < nc_pay - 1e-3)
+      dk_req_tr <- if (pfg_slack > 0) (fr_vec[["DK"]] + pfg_slack / 3 - res$pay[["DK"]]) / 1e6 else NA_real_
+      rel_pct <- 100 * pfg_slack / res$total
+      core_ok <- (pfg_slack >= -1e-3)
+    }
   } else {
     warm_k <- if (tk$Reg %in% c("Baltic-calibrated dockside (2020-2024, 2012 EUR, 1.20x cost)", "Matched all-use (2020-2021, 2012 EUR)")) paste(tk$Reg, "BS", sep = "|") else "Unmatched recent stress test (2023-2025 / DK 2020-2021, 2012 EUR)|BS"
-    warm_s <- modern_eq_cache[[warm_k]]$eq$solutions
-    eq <- solve_regime_equilibria(
-      Td = sp$Tdif, Sd = sp$Sdif, price_override = p_ovr, cost_mult = cm_ovr,
-      fp_tol = 8e-5, fp_max_iter = 70, verify_nash = FALSE, fast_grid = TRUE, warm_sols = warm_s
+    use_exact_cache <- (
+      (tk$Panel == "Cost_Multiplier_Sweep" && tk$Reg == "Baltic-calibrated dockside (2020-2024, 2012 EUR, 1.20x cost)" && abs(tk$Cost_Mult - 1.20) < 1e-6) ||
+      (tk$Panel == "Cost_Multiplier_Sweep" && tk$Reg == "Matched all-use (2020-2021, 2012 EUR)" && abs(tk$Cost_Mult - 1.00) < 1e-6) ||
+      (tk$Panel == "DK_Pelagic_Price_Band" && abs(tk$DK_Shift) < 1e-6)
     )
-    st <- summarize_pfg_stability(eq$payoffs)
+    if (use_exact_cache && !is.null(modern_eq_cache[[warm_k]])) {
+      eq <- modern_eq_cache[[warm_k]]$eq
+      st <- modern_eq_cache[[warm_k]]$st
+    } else {
+      warm_s <- modern_eq_cache[[warm_k]]$eq$solutions
+      eq <- solve_regime_equilibria(
+        Td = sp$Tdif, Sd = sp$Sdif, price_override = p_ovr, cost_mult = cm_ovr,
+        fp_tol = 8e-5, fp_max_iter = 70, verify_nash = FALSE, fast_grid = TRUE, warm_sols = warm_s
+      )
+      st <- summarize_pfg_stability(eq$payoffs)
+    }
     res <- list(total = st$GC_Total, pl_pel_kt = NA_real_, se_pel_kt = NA_real_)
     surplus <- st$Surplus
     pfg_slack <- st$PFG_Slack

@@ -1,9 +1,9 @@
 #!/usr/bin/env Rscript
 # 01_Extract_Coalition_Payoffs.R
-# Computes equilibrium fishing mortalities and Net Present Values (NPV) for Denmark,
-# Poland, and Sweden across 3 climate regimes and 5 coalition structures using the
-# repaired BALMAR model (Code/00_Model_Core.R), including multistart best-response
-# optimization and post-solve global Nash equilibrium verification.
+# Solves all 15 baseline equilibria (3 stationary climates BS/S1/S2 x 5 coalition partitions NC/GC/C1/C2/C3)
+# of the three-country Baltic Sea partition-function game (Stages 2-3, Eqs. (1)-(6)).
+# Each coalition maximizes its aggregate discounted NPV in mutual best response against outside players;
+# post-solve checks guarantee global Nash optimality (max unilateral gain < 0.05 M EUR) and interior harvests.
 
 get_script_path <- function() {
   cmd_args <- commandArgs(trailingOnly = FALSE)
@@ -160,6 +160,11 @@ solve_gc <- function(x0, t, Td, Sd, n_starts = 12, cost_mode = "effort_share", d
   )
 }
 
+# Best-response maps for the four non-grand-coalition partitions:
+#   NC: {DK}|{PL}|{SE} (uncoordinated national fishing mortalities)
+#   C1: {DK, PL}|{SE}  (Sweden free-rides as outsider -> determines FR_SE)
+#   C2: {DK, SE}|{PL}  (Poland free-rides as outsider -> determines FR_PL)
+#   C3: {PL, SE}|{DK}  (Denmark free-rides as outsider -> determines FR_DK)
 foo_NC <- function(x, t, Td, Sd, cost_mode = "effort_share", discount_override = NULL) {
   y <- numeric(9)
   y[c(1, 4, 7)] <- optim_br_multistart(x, c(1, 4, 7), "Den", t, Td, Sd, cost_mode, discount_override)$par - x[c(1, 4, 7)]

@@ -108,34 +108,36 @@ PAL_S6 <- c(
   "Aggregate ports (2020-2021) - Capitalized 81-year escrow" = "#89BBE0"
 )
 
-theme_balmar <- function(base_size = 11.5) {
+theme_balmar <- function(base_size = 12.4) {
   ggplot2::theme_minimal(base_size = base_size) +
     ggplot2::theme(
       panel.background = ggplot2::element_rect(fill = "white", color = NA),
       plot.background = ggplot2::element_rect(fill = "white", color = NA),
-      panel.border = ggplot2::element_rect(color = "grey78", fill = NA, linewidth = 0.4),
-      strip.background = ggplot2::element_rect(fill = "#F2F4F7", color = "grey78", linewidth = 0.4),
-      strip.text = ggplot2::element_text(face = "bold", size = 10.2, color = "#111111", margin = ggplot2::margin(4, 6, 4, 6)),
+      panel.border = ggplot2::element_rect(color = "grey75", fill = NA, linewidth = 0.45),
+      strip.background = ggplot2::element_rect(fill = "#F2F4F7", color = "grey75", linewidth = 0.45),
+      strip.text = ggplot2::element_text(face = "bold", size = 10.8, color = "#111111", margin = ggplot2::margin(3, 5, 3, 5)),
       panel.grid.minor = ggplot2::element_blank(),
       panel.grid.major = ggplot2::element_line(color = "grey90", linewidth = 0.35),
-      panel.spacing.x = grid::unit(0.55, "lines"),
-      panel.spacing.y = grid::unit(0.48, "lines"),
-      plot.title = ggplot2::element_text(face = "bold", size = 12.2, color = "#111111", margin = ggplot2::margin(b = 4)),
-      plot.subtitle = ggplot2::element_text(size = 9.8, color = "grey25", margin = ggplot2::margin(b = 7)),
-      axis.title.x = ggplot2::element_text(size = 10.8, color = "#111111", margin = ggplot2::margin(t = 7)),
-      axis.title.y = ggplot2::element_text(size = 10.8, color = "#111111", margin = ggplot2::margin(r = 8)),
-      axis.text = ggplot2::element_text(size = 9.6, color = "grey15"),
+      panel.spacing.x = grid::unit(0.35, "lines"),
+      panel.spacing.y = grid::unit(0.32, "lines"),
+      plot.title = ggplot2::element_text(face = "bold", size = 12.6, color = "#111111", margin = ggplot2::margin(b = 3)),
+      plot.subtitle = ggplot2::element_text(size = 10.0, color = "grey25", margin = ggplot2::margin(b = 4)),
+      axis.title.x = ggplot2::element_text(size = 11.0, color = "#111111", margin = ggplot2::margin(t = 4)),
+      axis.title.y = ggplot2::element_text(size = 11.0, color = "#111111", margin = ggplot2::margin(r = 5)),
+      axis.text = ggplot2::element_text(size = 10.0, color = "grey15"),
       legend.position = "bottom",
       legend.title = ggplot2::element_blank(),
-      legend.text = ggplot2::element_text(size = 9.8, color = "#111111"),
-      legend.key.width = grid::unit(2.1, "lines"),
-      legend.key.height = grid::unit(0.95, "lines"),
-      legend.margin = ggplot2::margin(2, 0, 2, 0),
-      legend.box.margin = ggplot2::margin(0, 0, 0, 0),
-      plot.margin = ggplot2::margin(6, 12, 6, 12)
+      legend.text = ggplot2::element_text(size = 10.0, color = "#111111"),
+      legend.key.width = grid::unit(1.9, "lines"),
+      legend.key.height = grid::unit(0.9, "lines"),
+      legend.margin = ggplot2::margin(1, 0, 1, 0),
+      legend.box.margin = ggplot2::margin(-2, 0, 0, 0),
+      plot.margin = ggplot2::margin(4, 8, 4, 8)
     )
 }
 
+# Map normalized grand-coalition payoff shares (u_DK, u_PL, u_SE) with u_DK + u_PL + u_SE = 1
+# onto an equilateral triangle with vertices DK = (0, 0), PL = (1, 0), and SE = (0.5, sqrt(3)/2).
 bary_to_xy <- function(u_dk, u_pl, u_se) {
   data.frame(
     x = as.numeric(u_pl) + 0.5 * as.numeric(u_se),
@@ -143,8 +145,8 @@ bary_to_xy <- function(u_dk, u_pl, u_se) {
   )
 }
 
+# Sutherland-Hodgman half-plane clipper retaining polygon vertices satisfying a*u1 + b*u2 >= c.
 clip_poly_halfplane_u12 <- function(poly, a, b, c) {
-  # Keeps points satisfying a * u1 + b * u2 >= c (with tol)
   n <- nrow(poly)
   if (n == 0) return(poly)
   vals <- a * poly$u1 + b * poly$u2 - c
@@ -170,7 +172,9 @@ clip_poly_halfplane_u12 <- function(poly, a, b, c) {
 }
 
 compute_core_simplex_polygon <- function(v_N, fr_vec, v_2p) {
-  # Returns (x, y) polygon vertices of the normalized Free-Rider Core in grand-coalition share simplex
+  # Intersect the unit share simplex with all six normalized delta-core inequalities from Eq. (8):
+  #   3 singleton bounds: u1 >= FR_DK/v_N, u2 >= FR_PL/v_N, u3 = 1 - u1 - u2 >= FR_SE/v_N
+  #   3 pairwise bounds:  u1 + u2 >= v12/v_N, 1 - u2 >= v13/v_N, 1 - u1 >= v23/v_N.
   poly <- data.frame(u1 = c(0, 1, 0), u2 = c(0, 0, 1))
   f1 <- fr_vec[["DK"]] / v_N; f2 <- fr_vec[["PL"]] / v_N; f3 <- fr_vec[["SE"]] / v_N
   v12 <- v_2p[["DKPL"]] / v_N; v13 <- v_2p[["DKSE"]] / v_N; v23 <- v_2p[["PLSE"]] / v_N
@@ -238,14 +242,16 @@ patchwork_tag_theme <- function() {
 
 theme_stack_top <- function() {
   ggplot2::theme(
-    plot.margin = ggplot2::margin(4, 10, 2, 10),
-    legend.box.margin = ggplot2::margin(-2, 0, 0, 0)
+    plot.margin = ggplot2::margin(2, 7, 1, 7),
+    legend.margin = ggplot2::margin(0, 0, 0, 0),
+    legend.box.margin = ggplot2::margin(-3, 0, 1, 0)
   )
 }
 
 theme_stack_bottom <- function() {
   ggplot2::theme(
-    plot.margin = ggplot2::margin(2, 10, 4, 10),
-    legend.box.margin = ggplot2::margin(-2, 0, 0, 0)
+    plot.margin = ggplot2::margin(1, 7, 2, 7),
+    legend.margin = ggplot2::margin(0, 0, 0, 0),
+    legend.box.margin = ggplot2::margin(-3, 0, 0, 0)
   )
 }

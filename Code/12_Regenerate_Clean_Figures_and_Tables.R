@@ -96,11 +96,11 @@ mc_rows_tab5 <- mc_summary %>%
     `Model specification` = Spec_Clean,
     `Climate regime` = scenario_map[Scenario],
     `Cooperative gain` = sprintf("%.1f", Surplus_Mean_MEUR),
-    `Poland gain` = sprintf("%.0f%% loss", 100 * Prob_PL_IR_Viol),
-    `Sweden gain` = sprintf("%.0f%% loss", 100 * Prob_SE_IR_Viol),
+    `Poland gain` = sprintf("%.1f%% loss", 100 * Prob_PL_IR_Viol),
+    `Sweden gain` = sprintf("%.1f%% loss", 100 * Prob_SE_IR_Viol),
     `Free-rider margin` = sprintf("%.1f", PFG_Slack_Mean_MEUR),
-    `Nash bargaining shortfall` = sprintf("%.0f%% short", 100 * Prob_NBS_Fails_DK_FR),
-    `Shapley shortfall` = sprintf("%.0f%% short", 100 * Prob_Shap_Fails_DK_FR),
+    `Nash bargaining shortfall` = sprintf("%.1f%% short", 100 * Prob_NBS_Fails_DK_FR),
+    `Shapley shortfall` = sprintf("%.1f%% short", 100 * Prob_Shap_Fails_DK_FR),
     `Denmark transfer` = sprintf("%.1f", PFG_DK_Tr_Mean_MEUR),
     `Core stable` = sprintf("%.1f%%", 100 * Prob_DeltaCore_Pos)
   )
@@ -127,10 +127,18 @@ forest_levels <- rev(c(
   "National pelagic capacity limit"
 ))
 
+forest_wrap <- c(
+  "Competing-risks Baranov catch with natural mortality" = "Competing-risks Baranov catch\nwith natural mortality",
+  "External Baltic fleet mortality (empirical 2015-2024)" = "External Baltic fleet mortality\n(empirical 2015-2024)"
+)
+forest_levels_disp <- ifelse(forest_levels %in% names(forest_wrap), forest_wrap[forest_levels], forest_levels)
+
 fig6a_df <- sens_all %>%
   filter(Specification %in% names(spec_map)) %>%
   mutate(
-    Spec_Label = factor(spec_map[Specification], levels = forest_levels),
+    Spec_Raw = spec_map[Specification],
+    Spec_Disp = ifelse(Spec_Raw %in% names(forest_wrap), forest_wrap[Spec_Raw], Spec_Raw),
+    Spec_Label = factor(Spec_Disp, levels = forest_levels_disp),
     Climate_Label = factor(scenario_map[Scenario], levels = unname(scenario_map))
   )
 
@@ -159,11 +167,13 @@ fig6_a <- ggplot(fig6a_df, aes(x = PFG_Slack_MEUR, y = Spec_Label, color = Clima
     y = ""
   ) +
   theme_pub() +
+  theme_stack_top() +
   theme(
-    plot.title = element_text(size = 11.2, lineheight = 1.05),
+    plot.title = element_text(size = 11.0, lineheight = 1.05),
+    axis.text.y = element_text(size = 9.5, lineheight = 0.92),
     legend.position = "bottom",
-    legend.box.margin = ggplot2::margin(-2, 0, 0, 0),
-    plot.margin = ggplot2::margin(4, 8, 2, 6)
+    legend.text = element_text(size = 9.4),
+    plot.margin = ggplot2::margin(3, 6, 2, 4)
   ) +
   guides(color = guide_legend(nrow = 2), shape = guide_legend(nrow = 2))
 
@@ -185,18 +195,20 @@ fig6_b <- ggplot(elas_bs, aes(x = Shift_PFG_Slack_MEUR, y = Parameter, fill = Pe
     "20% lower parameter" = PAL_ACADEMIC[["vermilion"]],
     "20% higher parameter" = PAL_ACADEMIC[["blue"]]
   )) +
-  scale_x_continuous(labels = function(x) ifelse(abs(x) < 1e-9, "0", sprintf("%+.0f", x)), expand = expansion(mult = c(0.10, 0.10))) +
+  scale_x_continuous(labels = function(x) sprintf("%+.0f", x), expand = expansion(mult = c(0.10, 0.10))) +
   labs(
     title = "Twenty-percent parameter elasticity\naround historical baseline",
     x = "Shift in free-rider core margin (million 2012 euros)",
     y = ""
   ) +
   theme_pub() +
+  theme_stack_top() +
   theme(
-    plot.title = element_text(size = 11.2, lineheight = 1.05),
+    plot.title = element_text(size = 11.0, lineheight = 1.05),
+    axis.text.y = element_text(size = 9.5),
     legend.position = "bottom",
-    legend.box.margin = ggplot2::margin(-2, 0, 0, 0),
-    plot.margin = ggplot2::margin(4, 10, 2, 6)
+    legend.text = element_text(size = 9.4),
+    plot.margin = ggplot2::margin(3, 8, 2, 4)
   )
 
 phase_all <- read.csv(file.path(results_dir, "Stability_Phase_Grid.csv"), stringsAsFactors = FALSE)
@@ -229,22 +241,22 @@ fig6_c <- ggplot(cap_fine, aes(x = Delta_PL_Pct, y = X2_Value)) +
     title = "Two-dimensional coalition stability phase boundary across discount wedge and pelagic capacity",
     subtitle = "Solid black curve marks the zero free-rider core threshold; dotted horizontal line marks strict pelagic capacity cap (0.22); asterisk marks baseline discount",
     x = "Poland discount rate (Denmark held at 3.5%; Sweden scales proportionally)",
-    y = "National pelagic mortality ceiling"
+    y = "National pelagic mortality limit"
   ) +
   theme_pub() +
+  theme_stack_bottom() +
   theme(
-    panel.spacing.x = grid::unit(0.65, "lines"),
+    panel.spacing.x = grid::unit(0.45, "lines"),
     legend.title = element_text(size = 9.8, vjust = 0.8),
     legend.key.width = grid::unit(3.0, "lines"),
-    legend.box.margin = ggplot2::margin(-2, 0, 0, 0),
-    plot.margin = ggplot2::margin(4, 10, 4, 8)
+    plot.margin = ggplot2::margin(2, 8, 3, 6)
   )
 
-fig6 <- ((fig6_a | fig6_b) / patchwork::free(fig6_c, side = "l")) +
-  plot_layout(heights = c(1.22, 1.0)) +
+fig6 <- ((fig6_a | fig6_b) + plot_layout(widths = c(1.06, 0.94))) / patchwork::free(fig6_c, side = "l") +
+  plot_layout(heights = c(1.16, 0.96)) +
   plot_annotation(tag_levels = "a", tag_prefix = "(", tag_suffix = ")", theme = patchwork_tag_theme())
-ggsave(file.path(fig_dir, "Fig3_Sensitivity_Phase_Atlas.png"), fig6, width = 14.0, height = 10.6, dpi = 300)
-ggsave(file.path(fig_dir, "Fig3_Sensitivity_Phase_Atlas.pdf"), fig6, width = 14.0, height = 10.6)
+ggsave(file.path(fig_dir, "Fig3_Sensitivity_Phase_Atlas.png"), fig6, width = 13.6, height = 9.8, dpi = 300)
+ggsave(file.path(fig_dir, "Fig3_Sensitivity_Phase_Atlas.pdf"), fig6, width = 13.6, height = 9.8)
 
 # ==============================================================================
 # 3. Fig 4: SI Table S11 & 2-Panel Quota-Exchange Frontier + Pelagic Retention
@@ -292,37 +304,37 @@ fig7_data <- front_df %>%
       levels = PRICE_LEVELS
     ),
     Swap_Pct = 100 * Swap_Flex_eta,
-    Flex_Pct = case_when(
-      grepl("^Matched", Price_Label) & Swap_Flex_eta %in% c(0, 0.25, 0.50, 0.75, 1.0) ~ paste0(round(100 * Swap_Flex_eta), "%"),
-      (grepl("^Historical", Price_Label) | grepl("^Baltic", Price_Label)) & Swap_Flex_eta %in% c(0.50, 1.0) ~ paste0(round(100 * Swap_Flex_eta), "%"),
-      TRUE ~ ""
+    Flex_Pct = ifelse(
+      (grepl("^Classic", Price_Regime) | grepl("^Baltic", Price_Regime)) & Swap_Flex_eta %in% c(0.25, 0.75),
+      "",
+      paste0(round(100 * Swap_Flex_eta), "%")
     )
   )
 
 fig7_a <- ggplot(fig7_data, aes(x = Max_Country_Outflow_MEUR, y = Surplus_MEUR, color = Price_Label, linetype = Price_Label)) +
   geom_path(aes(group = interaction(Price_Label, Scenario)), linewidth = 1.0, alpha = 0.9) +
   geom_point(size = 2.4) +
-  ggrepel::geom_label_repel(
+  ggrepel::geom_text_repel(
     data = subset(fig7_data, Flex_Pct != ""),
     aes(label = Flex_Pct),
-    size = 2.6,
-    fill = scales::alpha("white", 0.85),
-    label.size = NA,
-    label.padding = grid::unit(0.10, "lines"),
-    box.padding = 0.30,
-    point.padding = 0.22,
-    force = 2.5,
-    min.segment.length = 0.15,
+    size = 2.7,
+    box.padding = 0.50,
+    point.padding = 0.36,
+    force = 6.5,
+    force_pull = 0.25,
+    min.segment.length = 0.12,
     segment.size = 0.25,
     max.overlaps = Inf,
-    seed = 2026,
+    max.time = 2,
+    max.iter = 20000,
+    seed = 2027,
     show.legend = FALSE
   ) +
   facet_wrap(~Scenario, scales = "free") +
   scale_color_manual(values = PAL_PRICE) +
   scale_linetype_manual(values = LTY_PRICE) +
-  scale_x_continuous(labels = label_number(accuracy = 1, big.mark = ","), expand = expansion(mult = c(0.08, 0.12))) +
-  scale_y_continuous(labels = label_number(accuracy = 1, big.mark = ","), expand = expansion(mult = c(0.08, 0.14))) +
+  scale_x_continuous(labels = label_number(accuracy = 1, big.mark = ","), expand = expansion(mult = c(0.10, 0.14))) +
+  scale_y_continuous(labels = label_number(accuracy = 1, big.mark = ","), expand = expansion(mult = c(0.12, 0.16))) +
   labs(
     title = "Cooperative welfare gain versus transfer burden across quota exchange corridors",
     subtitle = "Point labels show maximum allowed quota share swap (0% = fixed historical shares; 100% = unrestricted allocation)",
@@ -330,8 +342,8 @@ fig7_a <- ggplot(fig7_data, aes(x = Max_Country_Outflow_MEUR, y = Surplus_MEUR, 
     y = "Cooperative welfare gain\n(million 2012 euros)"
   ) +
   theme_pub() +
-  theme(legend.position = "none") +
-  theme_stack_top()
+  theme_stack_top() +
+  theme(legend.position = "none")
 
 fig7b_long <- rbind(
   data.frame(
@@ -344,14 +356,14 @@ fig7b_long <- rbind(
   data.frame(
     Scenario = fig7_data$Scenario, Price_Label = fig7_data$Price_Label,
     Swap_Pct = fig7_data$Swap_Pct,
-    Metric = "Poland and Sweden pelagic\nretention (% of baseline)",
+    Metric = "Poland and Sweden\npelagic catch share (%)",
     Value = fig7_data$PL_SE_Pelagic_Retained_Pct,
     stringsAsFactors = FALSE
   )
 ) %>%
   mutate(Metric = factor(Metric, levels = c(
     "Free-rider core margin\n(million 2012 euros)",
-    "Poland and Sweden pelagic\nretention (% of baseline)"
+    "Poland and Sweden\npelagic catch share (%)"
   )))
 
 fig7_b <- ggplot(fig7b_long, aes(x = Swap_Pct, y = Value, color = Price_Label, linetype = Price_Label)) +
@@ -367,18 +379,18 @@ fig7_b <- ggplot(fig7b_long, aes(x = Swap_Pct, y = Value, color = Price_Label, l
   labs(
     title = "Free-rider core stability threshold versus domestic pelagic landings retention across exchange corridors",
     x = "Maximum allowed annual quota share deviation from relative stability shares",
-    y = NULL
+    y = ""
   ) +
   theme_pub() +
-  theme(strip.text.y = element_text(size = 9.0, lineheight = 0.92), legend.position = "bottom") +
   theme_stack_bottom() +
+  theme(strip.text.y = element_text(size = 9.0, lineheight = 0.92), legend.position = "bottom") +
   guides(color = guide_legend(nrow = 1), linetype = guide_legend(nrow = 1))
 
-fig7 <- (patchwork::free(fig7_a, side = "lr") / fig7_b) +
-  plot_layout(heights = c(0.95, 1.30)) +
+fig7 <- (patchwork::free(fig7_a, side = "l") / patchwork::free(fig7_b, side = "l")) +
+  plot_layout(heights = c(0.95, 1.24)) +
   plot_annotation(tag_levels = "a", tag_prefix = "(", tag_suffix = ")", theme = patchwork_tag_theme())
-ggsave(file.path(fig_dir, "Fig4_RelativeStability_Frontier.png"), fig7, width = 12.6, height = 9.2, dpi = 300)
-ggsave(file.path(fig_dir, "Fig4_RelativeStability_Frontier.pdf"), fig7, width = 12.6, height = 9.2)
+ggsave(file.path(fig_dir, "Fig4_RelativeStability_Frontier.png"), fig7, width = 12.6, height = 8.6, dpi = 300)
+ggsave(file.path(fig_dir, "Fig4_RelativeStability_Frontier.pdf"), fig7, width = 12.6, height = 8.6)
 
 # ==============================================================================
 # 4. Main Table 3 & SI Fig S11: Limit Biomass Floors, Statutory Caps & Post-Collapse
@@ -390,7 +402,7 @@ exp_label_clean <- function(x) {
     grepl("^Baseline", x) ~ "Unconstrained baseline",
     grepl("^Coalition-only limit", x) ~ "Unilateral coalition limit floor (from year 10)",
     grepl("^Symmetric statutory", x) ~ "Symmetric statutory limit cap",
-    grepl("^Coalition-only precautionary", x) ~ "Unilateral coalition precautionary buffer (sprat and cod)",
+    grepl("^Coalition-only precautionary", x) ~ "Unilateral coalition precautionary threshold (sprat and cod)",
     grepl("^Composite", x) ~ "Composite 2023-2024 post-collapse stock",
     TRUE ~ "Persistent cod collapse and bycatch moratorium"
   )
@@ -447,24 +459,25 @@ fig8 <- ggplot(fig8_long, aes(x = Scenario, y = Value, fill = Experiment)) +
   ) +
   theme_pub() +
   guides(fill = guide_legend(nrow = 2)) +
-  theme(axis.text.x = element_text(angle = 0, hjust = 0.5))
-ggsave(file.path(fig_dir, "FigS11_ICES_Precautionary_and_PostCollapse.png"), fig8, width = 10.8, height = 5.1, dpi = 300)
-ggsave(file.path(fig_dir, "FigS11_ICES_Precautionary_and_PostCollapse.pdf"), fig8, width = 10.8, height = 5.1)
+  theme(axis.text.x = element_text(angle = 0, hjust = 0.5), panel.spacing.x = grid::unit(0.45, "lines"))
+ggsave(file.path(fig_dir, "FigS11_ICES_Precautionary_and_PostCollapse.png"), fig8, width = 10.8, height = 4.6, dpi = 300)
+ggsave(file.path(fig_dir, "FigS11_ICES_Precautionary_and_PostCollapse.pdf"), fig8, width = 10.8, height = 4.6)
 
 # ==============================================================================
 # 5. SI Table S13 & Fig 5: CMIP6 Multi-Model Band & Closed-Loop HCR Continuation
 # ==============================================================================
 ssp_df <- read.csv(file.path(results_dir, "ISIMIP3b_SSP_Stability.csv"), stringsAsFactors = FALSE)
+cod_clim_df <- read.csv(file.path(results_dir, "ISIMIP3b_CodCollapse_Stability.csv"), stringsAsFactors = FALSE)
 idp_df <- read.csv(file.path(results_dir, "ISIMIP3b_IDP_Checkpoints.csv"), stringsAsFactors = FALSE)
 gcm_band <- read.csv(file.path(results_dir, "ISIMIP3b_IDP_GCM_Band.csv"), stringsAsFactors = FALSE)
 clim_traj <- read.csv("Data/isimip3b_baltic_climate_trajectories.csv", stringsAsFactors = FALSE)
 
-tab8_out <- ssp_df %>%
+tab8_main <- ssp_df %>%
   filter(GCM == "ENSEMBLE_MEAN") %>%
   transmute(
     `Warming pathway (2025-2100)` = ssp_map[Scenario],
     `2081-2100 temperature change` = sprintf("%+.2f", dT_2081_2100_C),
-    `2081-2100 salinity change` = sprintf("%+.2f", dS_2081_2100_psu),
+    `2081-2100 bottom salinity change (applied)` = sprintf("%+.2f", dS_2081_2100_psu),
     `Non-cooperation` = sprintf("%.1f", NC_Total_MEUR),
     `Full cooperation` = sprintf("%.1f", GC_Total_MEUR),
     `Cooperative gain` = sprintf("%.1f", Surplus_MEUR),
@@ -474,63 +487,133 @@ tab8_out <- ssp_df %>%
     `Denmark transfer` = sprintf("%.1f", Exact_Nuc_DK_Tr_MEUR),
     `Core stable` = ifelse(Delta_Core_NonEmpty, "Yes", "No")
   )
+
+tab8_cod <- cod_clim_df %>%
+  transmute(
+    `Warming pathway (2025-2100)` = paste0(ssp_map[Scenario], ", persistent cod collapse and moratorium"),
+    `2081-2100 temperature change` = sprintf("%+.2f", dT_2081_2100_C),
+    `2081-2100 bottom salinity change (applied)` = sprintf("%+.2f", dS_2081_2100_psu),
+    `Non-cooperation` = sprintf("%.1f", NC_Total_MEUR),
+    `Full cooperation` = sprintf("%.1f", GC_Total_MEUR),
+    `Cooperative gain` = sprintf("%.1f", Surplus_MEUR),
+    `Poland gain` = sprintf("%.1f", PL_IR_MEUR),
+    `Sweden gain` = sprintf("%.1f", SE_IR_MEUR),
+    `Free-rider margin` = sprintf("%.1f", PFG_Slack_MEUR),
+    `Denmark transfer` = sprintf("%.1f", Exact_Nuc_DK_Tr_MEUR),
+    `Core stable` = ifelse(Delta_Core_NonEmpty, "Yes", "No")
+  )
+
+tab8_out <- bind_rows(tab8_main, tab8_cod)
 write_pipe_table(tab8_out, file.path(tbl_dir, "Table8_ISIMIP3b_SSP_IDP.md"))
 
-# Panel (a): Multi-GCM Climate Anomalies (2025-2100)
+# Panel (a): Multi-GCM Spring SST Anomalies & Applied Bottom-Salinity Ramp vs. ESM Surface Salinity Stress Test
 clim_ens <- clim_traj %>% filter(GCM == "ENSEMBLE_MEAN")
 clim_indiv <- clim_traj %>%
   filter(GCM != "ENSEMBLE_MEAN") %>%
   group_by(Scenario, Year) %>%
   summarise(
     dT_min = min(dT_MAM_C), dT_max = max(dT_MAM_C),
-    dS_min = min(dS_JJA_psu), dS_max = max(dS_JJA_psu),
     .groups = "drop"
   ) %>%
   left_join(clim_ens %>% select(Scenario, Year, dT_MAM_C, dS_JJA_psu), by = c("Scenario", "Year"))
 
-clim_long <- rbind(
-  data.frame(
-    Scenario = clim_indiv$Scenario, Year = clim_indiv$Year,
-    Variable = "Spring surface temperature anomaly (degrees Celsius)",
-    Mean = clim_indiv$dT_MAM_C, Low = clim_indiv$dT_min, High = clim_indiv$dT_max,
-    stringsAsFactors = FALSE
-  ),
-  data.frame(
-    Scenario = clim_indiv$Scenario, Year = clim_indiv$Year,
-    Variable = "Summer bottom salinity anomaly (practical salinity units)",
-    Mean = clim_indiv$dS_JJA_psu, Low = clim_indiv$dS_min, High = clim_indiv$dS_max,
-    stringsAsFactors = FALSE
-  )
-) %>%
+var_t_lbl <- "Spring sea-surface temperature anomaly (degrees Celsius)"
+var_s_lbl <- "Salinity anomaly: applied ramp vs. ESM surface (psu)"
+
+temp_ribbons <- data.frame(
+  Year = clim_indiv$Year,
+  Variable = var_t_lbl,
+  Series = ssp_map[clim_indiv$Scenario],
+  Low = clim_indiv$dT_min,
+  High = clim_indiv$dT_max,
+  stringsAsFactors = FALSE
+)
+
+yrs_ramp <- 2025:2100
+ramp_ribbon <- data.frame(
+  Year = yrs_ramp,
+  Variable = var_s_lbl,
+  Series = "Applied bottom-salinity ramp (-0.4 psu; 0 to -1.0 bracket)",
+  Low = -1.0 * (yrs_ramp - 2025) / 75,
+  High = 0.0 * (yrs_ramp - 2025) / 75,
+  stringsAsFactors = FALSE
+)
+
+temp_lines <- data.frame(
+  Year = clim_indiv$Year,
+  Variable = var_t_lbl,
+  Series = ssp_map[clim_indiv$Scenario],
+  Mean = clim_indiv$dT_MAM_C,
+  Line_Type = "Primary forcing",
+  stringsAsFactors = FALSE
+)
+
+ramp_line <- data.frame(
+  Year = yrs_ramp,
+  Variable = var_s_lbl,
+  Series = "Applied bottom-salinity ramp (-0.4 psu; 0 to -1.0 bracket)",
+  Mean = -0.4 * (yrs_ramp - 2025) / 75,
+  Line_Type = "Primary forcing",
+  stringsAsFactors = FALSE
+)
+
+esm_surf_lines <- data.frame(
+  Year = clim_indiv$Year,
+  Variable = var_s_lbl,
+  Series = ssp_map[clim_indiv$Scenario],
+  Mean = clim_indiv$dS_JJA_psu,
+  Line_Type = "ESM sea-surface salinity (stress test only)",
+  stringsAsFactors = FALSE
+)
+
+series_lvls <- c(
+  unname(ssp_map),
+  "Applied bottom-salinity ramp (-0.4 psu; 0 to -1.0 bracket)"
+)
+var_lvls <- c(var_t_lbl, var_s_lbl)
+lt_lvls <- c("Primary forcing", "ESM sea-surface salinity (stress test only)")
+
+clim_ribbons <- bind_rows(temp_ribbons, ramp_ribbon) %>%
   mutate(
-    Pathway = factor(ssp_map[Scenario], levels = unname(ssp_map)),
-    Variable = factor(Variable, levels = c(
-      "Spring surface temperature anomaly (degrees Celsius)",
-      "Summer bottom salinity anomaly (practical salinity units)"
-    ))
+    Series = factor(Series, levels = series_lvls),
+    Variable = factor(Variable, levels = var_lvls)
+  )
+clim_lines <- bind_rows(temp_lines, ramp_line, esm_surf_lines) %>%
+  mutate(
+    Series = factor(Series, levels = series_lvls),
+    Variable = factor(Variable, levels = var_lvls),
+    Line_Type = factor(Line_Type, levels = lt_lvls)
   )
 
 ssp_pal <- c(
   "Low warming pathway" = PAL_ACADEMIC[["teal"]],
   "Intermediate warming pathway" = PAL_ACADEMIC[["blue"]],
-  "High warming pathway" = PAL_ACADEMIC[["vermilion"]]
+  "High warming pathway" = PAL_ACADEMIC[["vermilion"]],
+  "Applied bottom-salinity ramp (-0.4 psu; 0 to -1.0 bracket)" = PAL_ACADEMIC[["navy"]]
 )
 
-fig9_a <- ggplot(clim_long, aes(x = Year, y = Mean, color = Pathway, fill = Pathway)) +
-  geom_ribbon(aes(ymin = Low, ymax = High), alpha = 0.16, color = NA) +
-  geom_line(linewidth = 0.95) +
+fig9_a <- ggplot() +
+  geom_ribbon(data = clim_ribbons, aes(x = Year, ymin = Low, ymax = High, fill = Series), alpha = 0.16, color = NA) +
+  geom_line(data = clim_lines, aes(x = Year, y = Mean, color = Series, linetype = Line_Type), linewidth = 0.95) +
   facet_wrap(~Variable, scales = "free_y", nrow = 1) +
   scale_color_manual(values = ssp_pal) +
-  scale_fill_manual(values = ssp_pal) +
+  scale_fill_manual(values = ssp_pal, guide = "none") +
+  scale_linetype_manual(values = c("Primary forcing" = "solid", "ESM sea-surface salinity (stress test only)" = "dashed")) +
   scale_x_continuous(breaks = seq(2025, 2100, by = 25)) +
   labs(
-    title = "Projected Baltic Sea hydrographic forcing across three Earth system models (2025-2100)",
-    subtitle = "Solid lines show three-model ensemble means; shaded bands show minimum-to-maximum range across individual climate models",
+    title = "Baltic Sea hydrographic forcing: uncorrected ISIMIP3b temperature and applied bottom-salinity ramp (2025-2100)",
+    subtitle = "Left: three-model SST ensemble means (min-max shaded). Right: central -0.4 psu bottom ramp (0 to -1.0 bracket shaded) vs. dashed ESM sea-surface salinity (stress test only)",
     x = "Projection year",
-    y = "Anomaly relative to 1975-2010 mean"
+    y = "Anomaly vs.\n1975-2010 mean"
   ) +
   theme_pub() +
-  theme_stack_top()
+  theme_stack_top() +
+  theme(
+    legend.text = element_text(size = 9.4),
+    legend.key.width = grid::unit(1.6, "lines"),
+    legend.spacing.y = grid::unit(0.05, "lines")
+  ) +
+  guides(color = guide_legend(nrow = 2), linetype = guide_legend(nrow = 1))
 
 # Panel (b): Continuation Core Stability with Individual-Model Band & Closed-Loop Feedback
 indiv_band <- gcm_band %>%
@@ -611,13 +694,17 @@ fig9_b <- ggplot() +
   ) +
   theme_pub() +
   theme_stack_bottom() +
+  theme(
+    legend.text = element_text(size = 9.5),
+    legend.spacing.y = grid::unit(0.05, "lines")
+  ) +
   guides(color = guide_legend(nrow = 2), linetype = guide_legend(nrow = 2), shape = guide_legend(nrow = 2))
 
 fig9 <- (fig9_a / fig9_b) +
-  plot_layout(heights = c(0.95, 1.15)) +
+  plot_layout(heights = c(0.92, 1.08)) +
   plot_annotation(tag_levels = "a", tag_prefix = "(", tag_suffix = ")", theme = patchwork_tag_theme())
-ggsave(file.path(fig_dir, "Fig5_ISIMIP3b_Transient_IDP.png"), fig9, width = 12.6, height = 8.3, dpi = 300)
-ggsave(file.path(fig_dir, "Fig5_ISIMIP3b_Transient_IDP.pdf"), fig9, width = 12.6, height = 8.3)
+ggsave(file.path(fig_dir, "Fig5_ISIMIP3b_Transient_IDP.png"), fig9, width = 12.6, height = 7.7, dpi = 300)
+ggsave(file.path(fig_dir, "Fig5_ISIMIP3b_Transient_IDP.pdf"), fig9, width = 12.6, height = 7.7)
 
 # ==============================================================================
 # 6. Main Table 4, SI Table S14 & Fig 6: Proposition 2 Horizon Curves & Budgets
@@ -659,9 +746,9 @@ tab9_out <- oecd_all %>%
     `Denmark annual flow` = sprintf("%.1f", Front15_DK_MEUR_yr),
     `Poland annual flow` = sprintf("%.1f", Front15_PL_MEUR_yr),
     `Sweden annual flow` = sprintf("%.1f", Front15_SE_MEUR_yr),
-    `Denmark payer share of support` = sprintf("%.1f%%", DK_Front15_Pct_FSE),
-    `Poland receipt relative to support` = sprintf("%.1f%%", PL_Front15_Pct_FSE),
-    `Sweden receipt relative to support` = sprintf("%.1f%%", SE_Front15_Pct_FSE),
+    `Denmark flow vs. support` = sprintf("%+.1f%%", ifelse(Front15_DK_MEUR_yr < 0, -DK_Front15_Pct_FSE, DK_Front15_Pct_FSE)),
+    `Poland flow vs. support` = sprintf("%+.1f%%", ifelse(Front15_PL_MEUR_yr < 0, -PL_Front15_Pct_FSE, PL_Front15_Pct_FSE)),
+    `Sweden flow vs. support` = sprintf("%+.1f%%", ifelse(Front15_SE_MEUR_yr < 0, -SE_Front15_Pct_FSE, SE_Front15_Pct_FSE)),
     `Core stable` = ifelse(Delta_Core_NonEmpty & Front15_Core_Feasible, "Yes", ifelse(Delta_Core_NonEmpty, "Escrow only", "No"))
   )
 write_pipe_table(tab9_out, file.path(tbl_dir, "Table9_OECD_Fiscal_Subsidies.md"))
@@ -691,19 +778,12 @@ kmax_pts <- curves_df %>%
   mutate(
     Label_Text = paste0(K_max, " years"),
     Y_Nudge = case_when(
-      K_max == 12 ~ -45,
-      K_max == 33 ~ -48,
-      K_max == 44 ~ 35,
-      K_max == 51 ~ 42,
+      K_max == 12 ~ -42,
+      K_max == 44 ~ -42,
+      K_max == 33 ~ -46,
       TRUE ~ 28
     ),
-    X_Nudge = case_when(
-      K_max == 12 ~ -6,
-      K_max == 33 ~ -8,
-      K_max == 44 ~ -5,
-      K_max == 51 ~ 6,
-      TRUE ~ 0
-    )
+    X_Nudge = ifelse(K_max == 33, -9, 0)
   )
 
 fig10_a <- ggplot(curves_df, aes(x = K_Years, y = Equal_Margin_MEUR, color = Price_Label, linetype = Price_Label)) +
@@ -712,19 +792,10 @@ fig10_a <- ggplot(curves_df, aes(x = K_Years, y = Equal_Margin_MEUR, color = Pri
   geom_line(linewidth = 1.0) +
   geom_vline(data = kmax_pts, aes(xintercept = K_max, color = Price_Label), linetype = "dashed", linewidth = 0.5, alpha = 0.65, show.legend = FALSE) +
   geom_point(data = kmax_pts, aes(x = K_max, y = 0, color = Price_Label), size = 2.6, inherit.aes = FALSE, show.legend = FALSE) +
-  ggrepel::geom_label_repel(
+  ggrepel::geom_text_repel(
     data = kmax_pts,
     aes(x = K_max, y = 0, label = Label_Text, color = Price_Label),
-    size = 2.7,
-    fill = scales::alpha("white", 0.88),
-    label.size = NA,
-    label.padding = grid::unit(0.12, "lines"),
-    box.padding = 0.25,
-    nudge_x = kmax_pts$X_Nudge,
-    nudge_y = kmax_pts$Y_Nudge,
-    segment.size = 0.25,
-    seed = 2026,
-    show.legend = FALSE
+    size = 2.8, nudge_x = kmax_pts$X_Nudge, nudge_y = kmax_pts$Y_Nudge, segment.size = 0.25, seed = 2026, show.legend = FALSE
   ) +
   facet_wrap(~Climate_Label, nrow = 1) +
   scale_color_manual(values = PAL_PRICE) +
@@ -738,7 +809,8 @@ fig10_a <- ggplot(curves_df, aes(x = K_Years, y = Equal_Margin_MEUR, color = Pri
     y = "Equalized annually balanced margin\n(million 2012 euros)"
   ) +
   theme_pub() +
-  theme_stack_top()
+  theme_stack_top() +
+  theme(legend.text = element_text(size = 9.5))
 
 fig10_b_data <- oecd_all %>%
   filter(Analysis == "Fiscal Feasibility") %>%
@@ -805,15 +877,20 @@ fig10_b <- ggplot(fig10_b_long, aes(x = Scenario, y = Value, fill = Bar_Group)) 
     y = "Annual transfer flow or budget\n(million 2012 euros)"
   ) +
   theme_pub() +
+  theme_stack_bottom() +
   guides(fill = guide_legend(nrow = 3)) +
-  theme(axis.text.x = element_text(angle = 0, hjust = 0.5)) +
-  theme_stack_bottom()
+  theme(
+    axis.text.x = element_text(angle = 0, hjust = 0.5),
+    legend.text = element_text(size = 9.4),
+    legend.key.height = grid::unit(0.85, "lines"),
+    legend.spacing.y = grid::unit(0.05, "lines")
+  )
 
 fig10 <- (fig10_a / fig10_b) +
-  plot_layout(heights = c(1.0, 1.12)) +
+  plot_layout(heights = c(0.92, 1.08)) +
   plot_annotation(tag_levels = "a", tag_prefix = "(", tag_suffix = ")", theme = patchwork_tag_theme())
-ggsave(file.path(fig_dir, "Fig6_Proposition2_Horizon_and_Fiscal.png"), fig10, width = 12.6, height = 9.5, dpi = 300)
-ggsave(file.path(fig_dir, "Fig6_Proposition2_Horizon_and_Fiscal.pdf"), fig10, width = 12.6, height = 9.5)
+ggsave(file.path(fig_dir, "Fig6_Proposition2_Horizon_and_Fiscal.png"), fig10, width = 12.6, height = 8.6, dpi = 300)
+ggsave(file.path(fig_dir, "Fig6_Proposition2_Horizon_and_Fiscal.pdf"), fig10, width = 12.6, height = 8.6)
 
 # ==============================================================================
 # 7. SI Fig S8: Stochastic Density + Empirical Cumulative Distribution Tail Risk
@@ -834,20 +911,20 @@ mode_pal <- c(
 
 figs5_a <- ggplot(mc_draws, aes(x = Climate_Label, y = PFG_Slack_MEUR, fill = Mode_Label, color = Mode_Label)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = PAL_ACADEMIC[["vermilion"]], linewidth = 0.6) +
-  geom_violin(position = position_dodge(width = 0.66), width = 0.64, trim = FALSE, alpha = 0.28, linewidth = 0.5) +
-  geom_boxplot(position = position_dodge(width = 0.66), width = 0.16, alpha = 0.85, outlier.size = 1.0, color = "#111111") +
+  geom_violin(position = position_dodge(width = 0.78), width = 0.72, trim = FALSE, alpha = 0.28, linewidth = 0.5) +
+  geom_boxplot(position = position_dodge(width = 0.78), width = 0.18, alpha = 0.85, outlier.size = 1.0, color = "#111111") +
   scale_fill_manual(values = mode_pal) +
   scale_color_manual(values = mode_pal) +
-  scale_x_discrete(labels = SCENARIO_AXIS_LABELS, expand = expansion(mult = c(0.18, 0.18))) +
+  scale_x_discrete(labels = SCENARIO_AXIS_LABELS) +
   scale_y_continuous(labels = label_number(accuracy = 1, big.mark = ",")) +
   labs(
     title = "Distribution of free-rider core margin across 200 random shock realizations",
-    x = NULL,
+    x = "Climate regime",
     y = "Free-rider core margin\n(million 2012 euros)"
   ) +
   theme_pub() +
-  theme(legend.position = "none") +
-  theme_stack_top()
+  theme_stack_top() +
+  theme(legend.position = "none")
 
 figs5_b <- ggplot(mc_draws, aes(x = PFG_Slack_MEUR, color = Mode_Label, linetype = Mode_Label)) +
   annotate("rect", xmin = -Inf, xmax = 0, ymin = 0, ymax = 1, fill = PAL_ACADEMIC[["vermilion"]], alpha = 0.10) +
@@ -868,10 +945,10 @@ figs5_b <- ggplot(mc_draws, aes(x = PFG_Slack_MEUR, color = Mode_Label, linetype
   theme_stack_bottom()
 
 figs5 <- (figs5_a / figs5_b) +
-  plot_layout(heights = c(1.0, 0.95)) +
+  plot_layout(heights = c(0.92, 0.95)) +
   plot_annotation(tag_levels = "a", tag_prefix = "(", tag_suffix = ")", theme = patchwork_tag_theme())
-ggsave(file.path(fig_dir, "FigS8_Stochastic_PFG_Robustness.png"), figs5, width = 12.2, height = 8.0, dpi = 300)
-ggsave(file.path(fig_dir, "FigS8_Stochastic_PFG_Robustness.pdf"), figs5, width = 12.2, height = 8.0)
+ggsave(file.path(fig_dir, "FigS8_Stochastic_PFG_Robustness.png"), figs5, width = 12.2, height = 7.4, dpi = 300)
+ggsave(file.path(fig_dir, "FigS8_Stochastic_PFG_Robustness.pdf"), figs5, width = 12.2, height = 7.4)
 
 # ==============================================================================
 # 8. SI Fig S9: External Mortality 2D Phase & 30-Draw Re-Optimized Nash Check
@@ -887,7 +964,7 @@ ext_fine <- do.call(rbind, lapply(names(scenario_map), function(sc) {
 
 ext_star_df <- data.frame(
   Delta_PL_Pct = 5.3,
-  X2_Value = 0.012,
+  X2_Value = 0.008,
   Climate_Label = factor(unname(scenario_map), levels = unname(scenario_map))
 )
 
@@ -898,7 +975,6 @@ figs6_a <- ggplot(ext_fine, aes(x = Delta_PL_Pct, y = X2_Value)) +
   geom_point(data = ext_star_df, aes(x = Delta_PL_Pct, y = X2_Value),
              shape = 8, size = 3.2, stroke = 1.0, color = "#111111", inherit.aes = FALSE) +
   facet_wrap(~Climate_Label, nrow = 1) +
-  coord_cartesian(clip = "off") +
   scale_fill_phase_balmar(limits = c(-70, 180)) +
   scale_x_continuous(breaks = c(3.7, 4.4, 5.1, 5.8), labels = function(x) sprintf("%.1f%%", x), expand = c(0, 0)) +
   scale_y_continuous(breaks = c(0.00, 0.06, 0.12, 0.18, 0.24), labels = label_number(accuracy = 0.02), expand = c(0, 0)) +
@@ -909,12 +985,12 @@ figs6_a <- ggplot(ext_fine, aes(x = Delta_PL_Pct, y = X2_Value)) +
     y = "External Baltic fishing mortality"
   ) +
   theme_pub() +
+  theme_stack_top() +
   theme(
-    panel.spacing.x = grid::unit(0.65, "lines"),
+    panel.spacing.x = grid::unit(0.40, "lines"),
     legend.title = element_text(size = 9.8, vjust = 0.8),
     legend.key.width = grid::unit(3.0, "lines")
-  ) +
-  theme_stack_top()
+  )
 
 reopt_df <- read.csv(file.path(results_dir, "Stochastic_Reopt_Check.csv"), stringsAsFactors = FALSE) %>%
   mutate(Climate_Label = factor(scenario_map[Scenario], levels = unname(scenario_map)))
@@ -939,10 +1015,10 @@ figs6_b <- ggplot(reopt_df, aes(x = Fixed_PFG_Slack_MEUR, y = Reopt_PFG_Slack_ME
   theme_stack_bottom()
 
 figs6 <- (figs6_a / figs6_b) +
-  plot_layout(heights = c(1.05, 0.95)) +
+  plot_layout(heights = c(1.0, 0.92)) +
   plot_annotation(tag_levels = "a", tag_prefix = "(", tag_suffix = ")", theme = patchwork_tag_theme())
-ggsave(file.path(fig_dir, "FigS9_External_Mortality_Phase_and_Reopt.png"), figs6, width = 12.6, height = 8.3, dpi = 300)
-ggsave(file.path(fig_dir, "FigS9_External_Mortality_Phase_and_Reopt.pdf"), figs6, width = 12.6, height = 8.3)
+ggsave(file.path(fig_dir, "FigS9_External_Mortality_Phase_and_Reopt.png"), figs6, width = 12.6, height = 7.7, dpi = 300)
+ggsave(file.path(fig_dir, "FigS9_External_Mortality_Phase_and_Reopt.pdf"), figs6, width = 12.6, height = 7.7)
 
 # ==============================================================================
 # 9. SI Fig S10: Hard-Zero vs Smooth Refuge vs Closed-Loop Feedback Biomass Paths
@@ -1028,8 +1104,8 @@ figs7 <- ggplot(s7_df, aes(x = Year, y = Biomass_Mt, color = Model_Rule, linetyp
     y = "Spawning stock biomass (million metric tons)"
   ) +
   theme_pub()
-ggsave(file.path(fig_dir, "FigS10_ZeroStock_and_HCR_Dynamics.png"), figs7, width = 11.4, height = 7.4, dpi = 300)
-ggsave(file.path(fig_dir, "FigS10_ZeroStock_and_HCR_Dynamics.pdf"), figs7, width = 11.4, height = 7.4)
+ggsave(file.path(fig_dir, "FigS10_ZeroStock_and_HCR_Dynamics.png"), figs7, width = 11.4, height = 6.8, dpi = 300)
+ggsave(file.path(fig_dir, "FigS10_ZeroStock_and_HCR_Dynamics.pdf"), figs7, width = 11.4, height = 6.8)
 
 # Purge any stale figure files outside the canonical 6 Main + 11 SI figure stems
 canonical_stems <- c(

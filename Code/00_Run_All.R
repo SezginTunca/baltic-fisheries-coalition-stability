@@ -1,5 +1,12 @@
 #!/usr/bin/env Rscript
 # 00_Run_All.R
+# Master end-to-end replication pipeline executing all four computational stages in dependency order:
+#   Stage 0: Conditional local EU legal database extraction and HICP real-price deflation
+#   Stage 1: Baseline 5-partition coalition game, bargaining/core diagnostics, and 81-year time series
+#   Stage 2: Structural robustness, market/Article 16(8) corridors, ICES conservation/cod-collapse rules,
+#            ISIMIP3b CMIP6 2025-2100 projections, OECD fiscal/subsidy analysis, and 61-game validation suite
+#   Stage 3: Publication figures (Fig1-Fig6, FigS1-FigS11), Markdown tables, Excel workbooks, and audit checks
+# The final JEMECP submission package (Submission_JEMECP/) is built afterward from Manuscript_Source/ via script 18.
 
 get_script_path <- function() {
   cmd_args <- commandArgs(trailingOnly = FALSE)
@@ -42,12 +49,13 @@ scripts <- c(
   "Code/02_Bargaining_and_Stability.R",
   "Code/05_TimeSeries_Outputs.R",
 
-  # Stage 2: Structural robustness and empirical policy extensions
+  # Stage 2: Structural robustness, empirical policy extensions, and 61-game cross-extension validation
   "Code/07_Sensitivity_and_Robustness.R",
   "Code/08_Modern_Prices_and_RelativeStability.R",
   "Code/09_ICES_Precautionary_and_PostCollapse.R",
   "Code/10_ISIMIP3b_Transient_IDP_Stability.R",
   "Code/11_OECD_Subsidies_and_Fiscal_Feasibility.R",
+  "Code/17_Empirical_Validation_and_Joint_Policy.R",
 
   # Stage 3: Publication figures, tables, consolidated workbooks, and integrity audit
   "Code/03_Visualize_Results.R",

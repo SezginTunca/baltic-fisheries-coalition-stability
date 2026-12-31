@@ -1,14 +1,22 @@
 # Datasets, model outputs, and manuscript deliverables (never commit)
 Data/
 Results/
+Manuscript_Source/
+References/
 Submission/
 Submission_ERE/
+Submission_JEM/
+Submission_JEMECP/
 external_data/
+.agents/
 SCHOLARPEER_AUDIT_REPORT_v3.md
 
-# Local manuscript assembly helpers (excluded from code repository)
+# Local manuscript assembly helpers (DOCX/PDF builders excluded from code repository)
 Code/14_Build_Submission_Docs.py
 Code/15_Build_ERE_Submission.py
+Code/16_Build_JEM_Submission.py
+Code/18_Build_JEMECP_Submission.py
+Code/jem_style_blocks.py
 
 # Data and document binary extensions
 *.csv

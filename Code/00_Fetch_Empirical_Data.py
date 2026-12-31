@@ -3,7 +3,8 @@
 00_Fetch_Empirical_Data.py
 Reproducible ETL script pulling empirical Baltic Sea fisheries, ecological,
 climate, and fiscal datasets from external archives and live public APIs:
-  1. Eurostat (fish_ld_main, fish_ca_atl27) -> prices (2018-2025) & catch shares (2015-2024)
+  1. Eurostat (fish_ld_main, fish_ca_atl27) -> prices (2018-2025), TPW landing volumes (2020-2024),
+     Baltic Area 27.3.d catch shares, and Baltic SD 22-32 share of Area 27 catches (2015-2024)
   2. ICES SAG API + local RAM Legacy v4.44 -> assessments, Blim/Bpa/FMSY, 2024 state calibration
   3. ISIMIP3b Files CDO API v2 -> multi-GCM CMIP6 Baltic Sea tos & sos (1975-2100)
   4. OECD FSE & GFW local databases -> national subsidies & Baltic EEZ effort context
@@ -161,7 +162,96 @@ def fetch_eurostat() -> None:
         w = csv.DictWriter(f, fieldnames=list(ca_rows[0].keys()))
         w.writeheader()
         w.writerows(ca_rows)
-    print(f"  Saved Eurostat prices ({len(price_rows)} annual rows) and Baltic catch shares.")
+
+    # Total fishery catches (F00): Baltic Sea (SD 22-32 & 27.3.d) share of Area 27 (2015-2024)
+    u_a27 = (
+        "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/fish_ca_atl27"
+        "?geo=DK&geo=PL&geo=SE&species=F00"
+        "&fishreg=27&fishreg=27_3_B_23&fishreg=27_3_C_22&fishreg=27_3_D"
+        "&sinceTimePeriod=2015&untilTimePeriod=2024"
+    )
+    recs_a27 = decode_eurostat_jsonstat(fetch_json(u_a27))
+    a27_by_cfy: Dict[Tuple[str, str, int], float] = defaultdict(float)
+    a27_years: Dict[str, set] = defaultdict(set)
+    for r in recs_a27:
+        yr = int(r["time"])
+        a27_by_cfy[(r["geo"], r["fishreg"], yr)] += r["value"]
+        a27_years[r["geo"]].add(yr)
+
+    a27_rows = []
+    for cc in ["DK", "PL", "SE"]:
+        yrs = sorted(a27_years[cc])
+        a27_vals = [a27_by_cfy[(cc, "27", y)] for y in yrs if (cc, "27", y) in a27_by_cfy]
+        d_vals = [a27_by_cfy[(cc, "27_3_D", y)] for y in yrs if (cc, "27_3_D", y) in a27_by_cfy]
+        sd_vals = [
+            a27_by_cfy.get((cc, "27_3_B_23", y), 0.0)
+            + a27_by_cfy.get((cc, "27_3_C_22", y), 0.0)
+            + a27_by_cfy.get((cc, "27_3_D", y), 0.0)
+            for y in yrs
+        ]
+        m_a27 = sum(a27_vals) / len(a27_vals)
+        m_d = sum(d_vals) / len(d_vals)
+        m_sd = sum(sd_vals) / len(sd_vals)
+        a27_rows.append({
+            "Country": cc,
+            "Window": "2015-2024",
+            "Area27_Mean_Tonnes": round(m_a27, 1),
+            "Baltic_27_3_d_Mean_Tonnes": round(m_d, 1),
+            "Baltic_SD22_32_Mean_Tonnes": round(m_sd, 1),
+            "Baltic_27_3_d_Share": round(m_d / m_a27, 6),
+            "Baltic_SD22_32_Share": round(m_sd / m_a27, 6),
+        })
+
+    with open(DATA_DIR / "eurostat_baltic_area27_shares_2015_2024.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(a27_rows[0].keys()))
+        w.writeheader()
+        w.writerows(a27_rows)
+
+    # Landing volumes (tonnes product weight, TPW) by utilization (IND vs HCN, 2020-2024)
+    u_tpw = (
+        "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/fish_ld_main"
+        "?geo=DK&geo=PL&geo=SE&species=COD&species=HER&species=SPR"
+        "&pres=TOTAL&dest_use=TOTAL&dest_use=HCN&dest_use=IND&natvessr=TOTAL"
+        "&unit=TPW&sinceTimePeriod=2020&untilTimePeriod=2024"
+    )
+    recs_tpw = decode_eurostat_jsonstat(fetch_json(u_tpw))
+    tpw_grid: Dict[Tuple[str, str, str], List[Tuple[int, float]]] = defaultdict(list)
+    for r in recs_tpw:
+        tpw_grid[(r["species"], r["geo"], r["dest_use"])].append((int(r["time"]), r["value"]))
+
+    tpw_rows = []
+    for sp in ["SPR", "HER", "COD"]:
+        for cc in ["DK", "PL", "SE"]:
+            ind_pts = [v for _, v in tpw_grid[(sp, cc, "IND")]]
+            hcn_pts = [v for _, v in tpw_grid[(sp, cc, "HCN")]]
+            tot_pts = [v for _, v in tpw_grid[(sp, cc, "TOTAL")]]
+            m_ind = sum(ind_pts) / len(ind_pts) if ind_pts else 0.0
+            m_hcn = sum(hcn_pts) / len(hcn_pts) if hcn_pts else 0.0
+            m_tot = sum(tot_pts) / len(tot_pts) if tot_pts else 0.0
+            denom = m_ind + m_hcn
+            tpw_rows.append({
+                "Species": sp,
+                "Country": cc,
+                "Window": "2020-2024",
+                "IND_Mean_TPW": round(m_ind, 1),
+                "HCN_Mean_TPW": round(m_hcn, 1),
+                "TOTAL_Mean_TPW": round(m_tot, 1),
+                "IND_Share_Observed": round(m_ind / denom, 6) if denom > 0 else 0.0,
+                "HCN_Share_Observed": round(m_hcn / denom, 6) if denom > 0 else 0.0,
+                "N_Years_IND": len(ind_pts),
+                "N_Years_HCN": len(hcn_pts),
+            })
+
+    with open(DATA_DIR / "eurostat_landings_volumes_tpw_2020_2024.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(tpw_rows[0].keys()))
+        w.writeheader()
+        w.writerows(tpw_rows)
+
+    print(
+        f"  Saved Eurostat prices ({len(price_rows)} annual rows), "
+        f"Baltic catch shares, Area 27 shares ({len(a27_rows)} rows), "
+        f"and TPW landing volumes ({len(tpw_rows)} rows)."
+    )
 
 
 # ---------------------------------------------------------------------------

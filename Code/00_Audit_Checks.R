@@ -4,8 +4,8 @@
 #   1. 15/15 equilibrium optimality, max_dev < 0.05 M EUR, and absence of F == 1.0 or F < 0 corner issues
 #   2. Transfer zero-sum balance, Bondareva-Shapley delta-core non-emptiness, and PFG Nucleolus identity
 #   3. Exact cell-by-cell match between Results/*.csv / Results/Tables/*.md and Manuscript_Balmar_v3.md (Tables 2-4)
-#   4. Exact cell-by-cell match with the single Supporting_Information_Balmar_v3.md (Tables S1-S15) and all figure paths (Fig1-Fig6, FigS1-FigS11)
-#   5. Complete and sequential citation of all main Tables 1-4, main Figures 1-6, SI Sections S1-S2, SI Tables S1-S15, and SI Figures S1-S11 in Manuscript_Balmar_v3.md, with zero leftover Appendix sections
+#   4. Exact cell-by-cell match with the single Supporting_Information_Balmar_v3.md (Tables S1-S16) and all figure paths (Fig1-Fig6, FigS1-FigS11)
+#   5. Complete and sequential citation of all main Tables 1-4, main Figures 1-6, SI Sections S1-S2, SI Tables S1-S16, and SI Figures S1-S11 in Manuscript_Balmar_v3.md, with zero leftover Appendix sections
 
 get_script_path <- function() {
   cmd_args <- commandArgs(trailingOnly = FALSE)
@@ -103,6 +103,7 @@ mod_p <- read.csv("Results/Modern_Prices_Stability.csv", stringsAsFactors = FALS
 rs_f <- read.csv("Results/RelativeStability_Frontier.csv", stringsAsFactors = FALSE)
 ices_p <- read.csv("Results/ICES_Precautionary_and_PostCollapse.csv", stringsAsFactors = FALSE)
 ssp_p <- read.csv("Results/ISIMIP3b_SSP_Stability.csv", stringsAsFactors = FALSE)
+cod_clim_p <- read.csv("Results/ISIMIP3b_CodCollapse_Stability.csv", stringsAsFactors = FALSE)
 idp_p <- read.csv("Results/ISIMIP3b_IDP_Checkpoints.csv", stringsAsFactors = FALSE)
 oecd_p <- read.csv("Results/OECD_Fiscal_and_Subsidy_Distortion.csv", stringsAsFactors = FALSE)
 
@@ -110,7 +111,8 @@ stopifnot(nrow(sens_p) == 45, all(sens_p$Max_Dev_MEUR < 0.05, na.rm = TRUE))
 stopifnot(nrow(mod_p) == 24, all(mod_p$Max_Dev_MEUR < 0.05))
 stopifnot(nrow(rs_f) == 45, all(rs_f$Eff_Loss_vs_Uncon_Pct >= -1e-6))
 stopifnot(nrow(ices_p) == 17, all(ices_p$Max_Dev_MEUR < 0.05))
-stopifnot(nrow(ssp_p) == 12, all(ssp_p$Max_Dev_MEUR[ssp_p$GCM == "ENSEMBLE_MEAN"] < 0.05))
+stopifnot(nrow(ssp_p) == 12, all(ssp_p$Max_Dev_MEUR < 0.05))
+stopifnot(nrow(cod_clim_p) == 3, all(cod_clim_p$Max_Dev_MEUR < 0.05))
 stopifnot(nrow(idp_p) == 21)
 stopifnot(nrow(oecd_p) == 18, all(oecd_p$Max_Dev_MEUR < 0.05))
 stopifnot(all(abs(oecd_p$Front15_DK_MEUR_yr + oecd_p$Front15_PL_MEUR_yr + oecd_p$Front15_SE_MEUR_yr) < 1e-5))
@@ -124,8 +126,10 @@ stopifnot(nrow(read.csv("Results/Cash_Balanced_Horizon_Curves.csv")) == 729)
 stopifnot(nrow(read.csv("Results/QuotaSwap_and_CostPrice_Sweep.csv")) == 33)
 reg_env <- read.csv("Results/Regional_Baltic_Climate_Envelope.csv")
 stopifnot(nrow(reg_env) == 6, all(reg_env$Max_Dev_MEUR < 0.05))
+emp_val <- read.csv("Results/Empirical_Validation_and_Joint_Policy.csv", stringsAsFactors = FALSE)
+stopifnot(nrow(emp_val) == 61, all(emp_val$Max_Dev_MEUR < 0.05))
 
-# Verify all 16 expected Markdown summary tables exist and are non-empty
+# Verify all 18 expected Markdown summary tables exist and are non-empty
 expected_tbl_files <- c(
   "Table1_Coalition_Payoffs_EUR_millions.md",
   "Table2_Stability_Diagnostics_EUR_millions.md",
@@ -143,15 +147,16 @@ expected_tbl_files <- c(
   "TableS6_All_Scenarios_Nucleolus_Audit.md",
   "TableS7_Eurostat_Matched_Prices_Real2012.md",
   "TableS8_QuotaSwap_and_CostPrice_Audit.md",
-  "TableS9_EU_Law_Compliance_and_StateAid.md"
+  "TableS9_EU_Law_Compliance_and_StateAid.md",
+  "TableS10_Empirical_Validation_and_Joint_Policy.md"
 )
 missing_tbls <- expected_tbl_files[!file.exists(file.path(project_dir, "Results", "Tables", expected_tbl_files))]
 if (length(missing_tbls) > 0) stop("Missing Results/Tables markdown files: ", paste(missing_tbls, collapse = ", "))
 empty_tbls <- expected_tbl_files[file.info(file.path(project_dir, "Results", "Tables", expected_tbl_files))$size == 0]
 if (length(empty_tbls) > 0) stop("Empty Results/Tables markdown files: ", paste(empty_tbls, collapse = ", "))
-cat("OK: Numerical equilibria, stability invariants, and all 17 Results/Tables/*.md verified\n")
+cat("OK: Numerical equilibria, stability invariants, and all 18 Results/Tables/*.md verified\n")
 
-manuscript_path <- file.path(project_dir, "Submission", "Manuscript_Balmar_v3.md")
+manuscript_path <- file.path(project_dir, "Manuscript_Source", "Manuscript_Balmar_v3.md")
 if (file.exists(manuscript_path)) {
   tab2_exp <- parse_pipe_table_file(file.path(project_dir, "Results", "Tables", "Table1_Coalition_Payoffs_EUR_millions.md"))
   tab3_exp <- parse_pipe_table_file(file.path(project_dir, "Results", "Tables", "Table3_ICES_Precautionary_PostCollapse_Main.md"))
@@ -179,11 +184,11 @@ if (file.exists(manuscript_path)) {
       if (length(g) == 2) fig_paths <- c(fig_paths, g[2])
     }
   }
-  missing_figs <- fig_paths[!file.exists(file.path(project_dir, "Submission", fig_paths))]
+  missing_figs <- fig_paths[!file.exists(file.path(project_dir, "Manuscript_Source", fig_paths))]
   if (length(missing_figs) > 0) stop("Missing figures in Manuscript_Balmar_v3.md: ", paste(missing_figs, collapse = ", "))
   stopifnot(length(fig_paths) == 6)
 
-  # Verify strict ascending in-text citations of Main Tables 1-4, Main Figures 1-6, SI Sections S1-S2, SI Tables S1-S15, and SI Figures S1-S11
+  # Verify strict ascending in-text citations of Main Tables 1-4, Main Figures 1-6, SI Sections S1-S2, SI Tables S1-S16, and SI Figures S1-S11
   prose_lines <- lines[!grepl("^\\*\\*Table |^!\\[|^\\|", lines)]
   prose_text <- paste(prose_lines, collapse = "\n")
   first_pos <- function(pat) {
@@ -195,19 +200,19 @@ if (file.exists(manuscript_path)) {
   main_tab_pos <- sapply(1:4, function(k) first_pos(paste0("\\bTable ", k, "\\b")))
   main_fig_pos <- sapply(1:6, function(k) first_pos(paste0("\\bFigure ", k, "\\b")))
   si_sec_pos <- sapply(1:2, function(k) first_pos(paste0("Supporting Information Section S", k, "\\b")))
-  si_tab_pos <- sapply(1:15, function(k) first_pos(paste0("Supporting Information Tables?[^.\\n]*\\bS", k, "\\b")))
+  si_tab_pos <- sapply(1:16, function(k) first_pos(paste0("Supporting Information Tables?[^.\\n]*\\bS", k, "\\b")))
   si_fig_pos <- sapply(1:11, function(k) first_pos(paste0("Supporting Information Figures?[^.\\n]*\\bS", k, "\\b")))
 
   if (any(diff(main_tab_pos) < 0)) stop("Main Tables 1-4 are not first-cited in ascending order!")
   if (any(diff(main_fig_pos) < 0)) stop("Main Figures 1-6 are not first-cited in ascending order!")
   if (any(diff(si_sec_pos) < 0)) stop("SI Sections S1-S2 are not first-cited in ascending order!")
-  if (any(diff(si_tab_pos) < 0)) stop("SI Tables S1-S15 are not first-cited in ascending order! Positions: ", paste(si_tab_pos, collapse = ", "))
+  if (any(diff(si_tab_pos) < 0)) stop("SI Tables S1-S16 are not first-cited in ascending order! Positions: ", paste(si_tab_pos, collapse = ", "))
   if (any(diff(si_fig_pos) < 0)) stop("SI Figures S1-S11 are not first-cited in ascending order! Positions: ", paste(si_fig_pos, collapse = ", "))
 
   cat("OK: Manuscript_Balmar_v3.md Tables 2-4, Figures 1-6, and all Main + SI in-text citations verified in strict ascending order\n")
 }
 
-si_path <- file.path(project_dir, "Submission", "Supporting_Information_Balmar_v3.md")
+si_path <- file.path(project_dir, "Manuscript_Source", "Supporting_Information_Balmar_v3.md")
 if (file.exists(si_path)) {
   tabS1_exp <- parse_pipe_table_file(file.path(project_dir, "Results", "Tables", "Table2_Stability_Diagnostics_EUR_millions.md"))
   tabS2_exp <- parse_pipe_table_file(file.path(project_dir, "Results", "Tables", "TableS1_Fleet_NPVs_NC_vs_GC_EUR_millions.md"))
@@ -239,6 +244,7 @@ if (file.exists(si_path)) {
   tabS13_exp <- parse_pipe_table_file(file.path(project_dir, "Results", "Tables", "Table8_ISIMIP3b_SSP_IDP.md"))
   tabS14_exp <- parse_pipe_table_file(file.path(project_dir, "Results", "Tables", "Table9_OECD_Fiscal_Subsidies.md"))
   tabS15_exp <- parse_pipe_table_file(file.path(project_dir, "Results", "Tables", "TableS9_EU_Law_Compliance_and_StateAid.md"))
+  tabS16_exp <- parse_pipe_table_file(file.path(project_dir, "Results", "Tables", "TableS10_Empirical_Validation_and_Joint_Policy.md"))
 
   tabS1_obs <- extract_table_after_caption(si_path, "\\*\\*Table S1\\.")
   tabS2_obs <- extract_table_after_caption(si_path, "\\*\\*Table S2\\.")
@@ -255,6 +261,7 @@ if (file.exists(si_path)) {
   tabS13_obs <- extract_table_after_caption(si_path, "\\*\\*Table S13\\.")
   tabS14_obs <- extract_table_after_caption(si_path, "\\*\\*Table S14\\.")
   tabS15_obs <- extract_table_after_caption(si_path, "\\*\\*Table S15\\.")
+  tabS16_obs <- extract_table_after_caption(si_path, "\\*\\*Table S16\\.")
 
   assert_equal_table(tabS1_obs, tabS1_exp, c("Climate regime"), setdiff(names(tabS1_exp), c("Climate regime")), "SI Table S1")
   assert_equal_table(tabS2_obs, tabS2_exp, c("Country", "Fleet segment"), setdiff(names(tabS2_exp), c("Country", "Fleet segment")), "SI Table S2")
@@ -271,6 +278,7 @@ if (file.exists(si_path)) {
   assert_equal_table(tabS13_obs, tabS13_exp, c("Warming pathway (2025-2100)"), setdiff(names(tabS13_exp), c("Warming pathway (2025-2100)")), "SI Table S13")
   assert_equal_table(tabS14_obs, tabS14_exp, c("Price or subsidy setting", "Climate regime"), setdiff(names(tabS14_exp), c("Price or subsidy setting", "Climate regime")), "SI Table S14")
   assert_equal_table(tabS15_obs, tabS15_exp, c("Country"), setdiff(names(tabS15_exp), c("Country")), "SI Table S15")
+  assert_equal_table(tabS16_obs, tabS16_exp, c("Validation block", "Specification", "Climate regime"), setdiff(names(tabS16_exp), c("Validation block", "Specification", "Climate regime")), "SI Table S16")
 
   si_lines <- readLines(si_path, warn = FALSE)
   si_figs <- character()
@@ -281,8 +289,8 @@ if (file.exists(si_path)) {
       if (length(g) == 2) si_figs <- c(si_figs, g[2])
     }
   }
-  missing_si_figs <- si_figs[!file.exists(file.path(project_dir, "Submission", si_figs))]
+  missing_si_figs <- si_figs[!file.exists(file.path(project_dir, "Manuscript_Source", si_figs))]
   if (length(missing_si_figs) > 0) stop("Missing figures in Supporting_Information_Balmar_v3.md: ", paste(missing_si_figs, collapse = ", "))
   stopifnot(length(si_figs) == 11)
-  cat("OK: Supporting_Information_Balmar_v3.md Tables S1-S15 and Figures S1-S11 verified against Results/\n")
+  cat("OK: Supporting_Information_Balmar_v3.md Tables S1-S16 and Figures S1-S11 verified against Results/\n")
 }

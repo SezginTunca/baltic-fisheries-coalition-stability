@@ -1,9 +1,15 @@
 # 00_Solver_Helpers.R
-# Shared multistart best-response solver, Nash verification, and Bondareva-Shapley
-# delta-core / gamma-core analyzer used by scripts 03 and 07-11.
-# Uses full corner-seed exploration on initial/periodic fixed-point iterations and
-# fast warm-started L-BFGS-B on intermediate iterations, verified by post-solve global check.
+# Shared game-theoretic solver and cooperative stability engine implementing Stages 2-4 of the
+# partition-function game (Eqs. (7)-(10), Propositions 1-2, and Appendix A Eqs. (A.1)-(A.4)):
+#   - solve_regime_equilibria(): damped multistart best-response Nash solver across all 5 partitions
+#     (NC, GC, C1={DK,PL}|SE, C2={DK,SE}|PL, C3={PL,SE}|DK) with post-solve global deviation checks
+#   - compute_exact_3p_nucleolus(): closed-form two-stage lexicographic nucleolus / pre-nucleolus (Eq. (A.2))
+#   - compute_cash_balanced_transfers() & compute_cash_balanced_curve(): Proposition 2 flat K-year schedules
+#   - summarize_pfg_stability(): NBS, gamma/delta-Shapley, Bondareva-Shapley delta-core, and Prop. 1 audit
 
+# Solve all five coalition partitions for a given bioeconomic and policy specification. Objectives are scaled
+# by 1e-9 (billions of EUR) inside L-BFGS-B for clean gradient conditioning; post-solve verification checks
+# that no coalition block can improve its NPV by >= 0.05 M EUR from extra interior and corner seeds.
 solve_regime_equilibria <- function(
   Td = 0, Sd = 0, t_max = 80,
   cost_mode = "effort_share",
@@ -251,13 +257,16 @@ solve_regime_equilibria <- function(
 }
 
 compute_exact_3p_nucleolus <- function(fr, v_2p, v_N, enforce_imputation = TRUE) {
-  # Exact closed-form lexicographic nucleolus (or pre-nucleolus if imputation set is empty)
-  # for a 3-player TU game with singletons fr = c(DK, PL, SE), pair values v_2p = c(DKPL, DKSE, PLSE),
-  # and grand-coalition worth v_N.
+  # Exact closed-form three-player nucleolus (Proposition 1 & Appendix A.1, Eq. (A.2); Schmeidler, 1969;
+  # Leng and Parlar, 2010). Here v_vec = (FR_DK, FR_PL, FR_SE) and w_vec[i] = v(N \ {i}) is the worth of
+  # the complementary pair facing outsider i. When S_PFG < 0 the imputation set is empty, so imp_active
+  # turns off and the routine returns the unique pre-nucleolus over efficient pre-imputations.
   v_vec <- as.numeric(fr[c("DK", "PL", "SE")])
   w_vec <- as.numeric(c(v_2p[["PLSE"]], v_2p[["DKSE"]], v_2p[["DKPL"]])) # w_i = v(N \ {i})
   imp_active <- enforce_imputation && (v_N >= sum(v_vec) - 1e-6)
 
+  # Primary minimax excess eps1 (Eq. (A.2)): smallest excess leaving non-empty interval [L_n(eps), U_n(eps)]
+  # for all three players simultaneously.
   eps_candidates <- c(
     (v_vec + w_vec - v_N) / 2,
     (sum(v_vec) - v_N) / 3,
@@ -271,11 +280,15 @@ compute_exact_3p_nucleolus <- function(fr, v_2p, v_N, enforce_imputation = TRUE)
   L <- if (imp_active) pmax(v_vec, v_vec - eps1) else (v_vec - eps1)
   U <- v_N - w_vec + eps1
 
+  # Case (i): singleton bounds sum to v(N) (egalitarian coincidence when pairwise margins >= S_PFG/3)
+  # or pairwise upper bounds sum to v(N) (knife-edge symmetric pairwise binding).
   if (abs(sum(L) - v_N) <= 1e-6 * max(1, abs(v_N))) {
     x_nuc <- L * (v_N / sum(L))
   } else if (abs(sum(U) - v_N) <= 1e-6 * max(1, abs(v_N))) {
     x_nuc <- U * (v_N / sum(U))
   } else {
+    # Case (ii): one complementary pair N \ {k} binds uniquely at eps1, collapsing L_k = U_k and pinning
+    # outsider x_k = 0.5*(v_N - v(N\{k}) + FR_k); residual R = v_N - x_k is then split via secondary excess eps2.
     gaps <- U - L
     pinned <- which(gaps <= 1e-7 * max(1, abs(v_N)))
     if (length(pinned) >= 2) {
@@ -315,6 +328,12 @@ compute_exact_3p_nucleolus <- function(fr, v_2p, v_N, enforce_imputation = TRUE)
   x_nuc
 }
 
+# Evaluate annually balanced transfer schedules under heterogeneous national discount rates (Eq. (10) &
+# Proposition 2). Because Denmark discounts more patiently (3.5%) than Poland (5.3%) and Sweden (4.1%),
+# stretching flat zero-sum flows over K years raises Denmark's annuity factor faster than recipients' factors
+# (Eq. (A.4)), eroding recipient present value until the equalized margin m(K) crosses zero at K_max.
+# Note: flat_full_slack and front_flows treat Denmark as the sole net payer (valid across all positive-core
+# Baltic regimes); compute_cash_balanced_curve() below generalizes Phi(K) to arbitrary payer sign patterns.
 compute_cash_balanced_transfers <- function(gc_vec, fr_vec, v_2p, nuc_tr,
                                             discounts = ECON_DISCOUNT, t_max = 80, front_years = 10) {
   pv_factor <- function(r, n_yrs) sum(1 / (1 + r)^(0:(n_yrs - 1)))
@@ -387,6 +406,8 @@ compute_cash_balanced_transfers <- function(gc_vec, fr_vec, v_2p, nuc_tr,
   )
 }
 
+# Trace continuous K = 1..(t_max + 1) horizon curves for Proposition 2 (Eq. (10) & Eq. (A.3)):
+# equalized slack m(K), normalized annual demand ratio Phi(K), zero-sum flows T_n^(K), and core feasibility.
 compute_cash_balanced_curve <- function(gc_vec, fr_vec, v_2p, discounts = ECON_DISCOUNT, t_max = 80) {
   pv_factor <- function(r, n_yrs) sum(1 / (1 + r)^(0:(n_yrs - 1)))
   v12 <- if ("DKPL" %in% names(v_2p)) v_2p[["DKPL"]] else v_2p[["DK_PL"]]
@@ -430,6 +451,10 @@ compute_cash_balanced_curve <- function(gc_vec, fr_vec, v_2p, discounts = ECON_D
   do.call(rbind, rows)
 }
 
+# Compute cooperative sharing rules and delta-core diagnostics from the 5 partition payoff vectors
+# (Eqs. (7)-(9), Proposition 1, and Eq. (A.1)). Outsider free-rider payoffs are read directly from
+# the complementary bilateral partitions: FR_DK = C3[DK], FR_PL = C2[PL], FR_SE = C1[SE].
+# A 1e-3 EUR (0.001 EUR) numerical tolerance guards floating-point boundary inequalities.
 summarize_pfg_stability <- function(payoffs_list) {
   nc <- payoffs_list$NC; gc <- payoffs_list$GC
   c1 <- payoffs_list$C1; c2 <- payoffs_list$C2; c3 <- payoffs_list$C3
@@ -458,7 +483,7 @@ summarize_pfg_stability <- function(payoffs_list) {
     SE = (1 / 6) * (2 * fr_se + (v_13 - fr_dk) + (v_23 - fr_pl) + 2 * (v_N - v_12))
   )
 
-  pfg <- if (pfg_slack > 0) fr_vec + pfg_slack / 3 else nbs
+  pfg <- fr_vec + pfg_slack / 3
   bs_pair_ok <- (v_N >= v_12 + fr_se - 1e-3) && (v_N >= v_13 + fr_pl - 1e-3) && (v_N >= v_23 + fr_dk - 1e-3)
   bs_bal_ok <- (2 * v_N >= v_12 + v_13 + v_23 - 1e-3)
   delta_core_ok <- (pfg_slack >= -1e-3) && bs_pair_ok && bs_bal_ok

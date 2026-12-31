@@ -1,6 +1,6 @@
 # Incentive-Compatible Transfers and Flexible Quotas in Baltic Sea Multispecies Fisheries
 
-Replication codebase (`22` core R and Python scripts) for:
+Replication codebase (`23` core R and Python scripts) for:
 
 > **Incentive-compatible transfers and flexible quotas turn welfare gains into stable Baltic Sea multispecies fisheries agreements under climate variability**
 
@@ -38,7 +38,8 @@ Replication codebase (`22` core R and Python scripts) for:
     ├── 10_ISIMIP3b_Transient_IDP_Stability.R
     ├── 11_OECD_Subsidies_and_Fiscal_Feasibility.R
     ├── 12_Regenerate_Clean_Figures_and_Tables.R
-    └── 13_Export_Consolidated_Workbooks.py
+    ├── 13_Export_Consolidated_Workbooks.py
+    └── 17_Empirical_Validation_and_Joint_Policy.R
 ```
 
 ---
@@ -104,7 +105,7 @@ Incremental solver execution (updating only newly added specifications without r
 | | `00_Solver_Helpers.R` | Multistart best-response Nash solver (`solve_regime_equilibria`), exact 3-player nucleolus (`compute_exact_3p_nucleolus`), and annually balanced schedules (`compute_cash_balanced_transfers`, `compute_cash_balanced_curve`) |
 | | `00_Plot_Theme.R` | Unified colorblind-safe Okabe–Ito palette, canonical factor orderings, barycentric simplex geometry helpers, bilinear phase-surface upsampler, and `theme_balmar()` |
 | **Stage 0: ETL** | `00_Extract_RAM_Legacy.R` | Extracts Baltic sprat, herring, and cod SSB/bioparams from RAM Legacy v4.44 into `Data/ram_baltic_*.csv` |
-| | `00_Fetch_Empirical_Data.py` | Pulls Eurostat prices/catches, ICES SAG assessments, ISIMIP3b CMIP6 `tos`/`sos` trajectories, and OECD/GFW extracts into `Data/` |
+| | `00_Fetch_Empirical_Data.py` | Pulls Eurostat prices, TPW landing volumes, Baltic catch & Area 27 shares, ICES SAG assessments, ISIMIP3b CMIP6 `tos`/`sos` trajectories, and OECD/GFW extracts into `Data/` |
 | | `00_Prepare_Matched_Prices.py` | Deflates Eurostat nominal prices to constant 2012 euros via Euro-area HICP (`Data/eurostat_baltic_prices_matched_real2012.csv`) |
 | | `00_Extract_EU_Law_and_Baltic_Market.R` | Summarizes DG MARE infringements, State-aid schemes, and CELEX statutory checks into `Data/eu_law_mare_compliance_stateaid.csv` and `TableS9` |
 | **Stage 1: Baseline** | `01_Extract_Coalition_Payoffs.R` | Solves all 15 baseline coalition equilibria (`3` climates × `5` structures), verifies Nash deviations `< 0.05` MEUR, and writes `Coalition_Payoffs.csv`, `Coalition_Solutions.csv`, and `Legacy_vs_Repaired_Comparison.csv` |
@@ -113,12 +114,13 @@ Incremental solver execution (updating only newly added specifications without r
 | **Stage 2: Extensions** | `07_Sensitivity_and_Robustness.R` | Runs deterministic robustness specs, zero-stock diagnostics, 200-draw CRN stochastic MC (open-loop vs. closed-loop HCR), 30-draw re-optimization audit, ±20% parameter elasticity tornado, and 2D stability phase grids |
 | | `08_Modern_Prices_and_RelativeStability.R` | Solves HICP-deflated constant-2012-euro contemporary price regimes, Baltic dockside cod-moratorium runs, and CFP quota-exchange flexibility corridors (`eta in [0, 1]`) |
 | | `09_ICES_Precautionary_and_PostCollapse.R` | Evaluates unilateral coalition limit floors (`Blim`), symmetric statutory TAC caps, precautionary buffers (`Bpa`), composite 2023–2024 post-collapse stock, and persistent cod collapse bycatch moratorium |
-| | `10_ISIMIP3b_Transient_IDP_Stability.R` | Solves transient 2025–2100 CMIP6 pathways (`lag2`, `contemp`, `lead2_clamp`), multi-GCM continuation bands, closed-loop HCR continuation, and the stationary regional Baltic climate envelope |
-| | `11_OECD_Subsidies_and_Fiscal_Feasibility.R` | Computes 15-year annually balanced schedules, 81-year escrow benchmarks, continuous Proposition 2 horizon curves (`K = 1..81`), OECD FSE budget comparisons, and cost-subsidy sensitivity |
+| | `10_ISIMIP3b_Transient_IDP_Stability.R` | Solves transient 2025–2100 CMIP6 pathways (`x0_2024` start, 1° ESM spring SST + linear `-0.4` psu bottom-salinity ramp, forcing sensitivity, cod-collapse climate variant), multi-GCM continuation bands, closed-loop HCR continuation, and the stationary regional Baltic climate envelope |
+| | `11_OECD_Subsidies_and_Fiscal_Feasibility.R` | Computes 15-year annually balanced schedules, 81-year escrow benchmarks, continuous Proposition 2 horizon curves (`K = 1..81`), empirical Eurostat SD 22–32 attributed OECD FSE budget comparisons, and cost-subsidy sensitivity |
+| | `17_Empirical_Validation_and_Joint_Policy.R` | Runs the 61-game empirical validation suite: joint Art. 16(8) corridors under persistent cod collapse & bycatch moratorium, ICES cod-productivity sweep, Eurostat TPW-weighted / pure-industrial pelagic prices, asymmetric national fleet costs, and OECD S03 fuel-only subsidy sensitivity |
 | **Stage 3: Outputs** | `03_Visualize_Results.R` | Generates `Fig1`, `Fig2`, `FigS1`, `FigS2`, `Biomass_Trajectories_NC_vs_GC.csv`, and baseline summary Markdown tables |
 | | `06_Visualize_TimeSeries.R` | Generates multi-structure trajectory figures `FigS4`–`FigS7` |
 | | `04_Generate_Supporting_Info.R` | Generates `All_Scenarios_Nucleolus_Audit.csv`, `TableS1`–`TableS4`, `TableS6`–`TableS8`, and `FigS3` |
 | | `12_Regenerate_Clean_Figures_and_Tables.R` | Generates `Fig3`–`Fig6`, `FigS8`–`FigS11`, Main Tables `3`–`4`, and SI Tables `S8`, `S11`, `S13`, `S14` |
-| | `13_Export_Consolidated_Workbooks.py` | Packages `Data/*.csv` and `Results/*.csv` into multi-sheet Excel workbooks locally in `Submission/` |
+| | `13_Export_Consolidated_Workbooks.py` | Packages `Data/*.csv` and `Results/*.csv` into multi-sheet Excel workbooks locally in `Manuscript_Source/` |
 | **Pipeline & Audit** | `00_Run_All.R` | End-to-end master pipeline runner across Stages 0–3 |
 | | `00_Audit_Checks.R` | Deterministic cross-check of solver convergence, corner bounds, zero-sum transfer balance, core/nucleolus identities, and output table completeness |

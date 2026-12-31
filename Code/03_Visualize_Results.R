@@ -81,8 +81,8 @@ fig1 <- ggplot(fig1_data, aes(x = Structure, y = Total_NPV_Bn, fill = Structure)
   ) +
   theme_pub() +
   theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
-ggsave(file.path(fig_dir, "FigS1_Total_NPV_by_Structure.png"), fig1, width = 10.8, height = 4.1, dpi = 300)
-ggsave(file.path(fig_dir, "FigS1_Total_NPV_by_Structure.pdf"), fig1, width = 10.8, height = 4.1)
+ggsave(file.path(fig_dir, "FigS1_Total_NPV_by_Structure.png"), fig1, width = 10.8, height = 3.8, dpi = 300)
+ggsave(file.path(fig_dir, "FigS1_Total_NPV_by_Structure.pdf"), fig1, width = 10.8, height = 3.8)
 
 ## Fig S2: Consolidated 2-Panel National Payoffs & Cooperative Gains (patchwork)
 fig2_data <- coalition_payoffs %>%
@@ -145,60 +145,88 @@ fig2_b <- ggplot(fig2b_long, aes(x = Item, y = Value_MEUR, fill = IR_Label)) +
   theme_stack_bottom()
 
 fig2 <- (fig2_a / fig2_b) +
-  plot_layout(heights = c(1.45, 1.0)) +
+  plot_layout(heights = c(1.32, 1.0)) +
   plot_annotation(tag_levels = "a", tag_prefix = "(", tag_suffix = ")", theme = patchwork_tag_theme())
-ggsave(file.path(fig_dir, "FigS2_National_Payoffs_and_Gains.png"), fig2, width = 11.4, height = 8.6, dpi = 300)
-ggsave(file.path(fig_dir, "FigS2_National_Payoffs_and_Gains.pdf"), fig2, width = 11.4, height = 8.6)
+ggsave(file.path(fig_dir, "FigS2_National_Payoffs_and_Gains.png"), fig2, width = 11.2, height = 7.6, dpi = 300)
+ggsave(file.path(fig_dir, "FigS2_National_Payoffs_and_Gains.pdf"), fig2, width = 11.2, height = 7.6)
 
 ## Fig 1: 3-Country Barycentric Free-Rider Core Simplex & Balanced Net Side Payments (patchwork)
-# Reconstruct Cool (S1) Symmetric Statutory Limit Mortality Cap game for Proposition 1 comparison
-cat("Reconstructing Cool symmetric statutory cap game for Fig 1 simplex panel...\n")
-set.seed(2026)
-ref_pts <- read.csv(file.path(project_dir, "Data", "ices_reference_points.csv"), stringsAsFactors = FALSE)
-rs_tbl <- read.csv(file.path(project_dir, "Data", "eurostat_baltic_catch_shares_2015_2024.csv"), stringsAsFactors = FALSE)
-get_rs <- function(sp_code) {
-  s <- rs_tbl[rs_tbl$Species == sp_code, ]
-  setNames(s$RS_Share, s$Country)[c("DK", "PL", "SE")]
-}
-rs_vec <- c(get_rs("SPR"), get_rs("HER"), get_rs("COD"))
-blim_k <- setNames(ref_pts$Blim_Tonnes * 1000, ref_pts$Species)[c("Sprat", "Herring", "Cod")]
-# Constrained GC mortality in Cool climate (Td=-2, Sd=1)
-gc_opt <- optim(
-  c(0.2, 0, 0, 0, 0, 0, 0.8, 0, 0),
-  function(v) Prof(v, "All", Tdif = -2, Sdif = 1, Blim_kg = blim_k, Blim_start_yr = 10, penalty_weight = 1e10) / 1e9,
-  method = "L-BFGS-B", lower = rep(0, 9), upper = rep(1, 9), control = list(fnscale = -1, maxit = 400)
-)$par
-f_lim_s1 <- c(sum(gc_opt[1:3]), sum(gc_opt[4:6]), sum(gc_opt[7:9]))
-bar_f_s1 <- pmax(1e-6, c(f_lim_s1[1] * rs_vec[1:3], f_lim_s1[2] * rs_vec[4:6], f_lim_s1[3] * rs_vec[7:9]))
-eq_nc_sym <- solve_regime_equilibria(Td = -2, Sd = 1, F_upper_vec = bar_f_s1, fast_grid = TRUE, fp_tol = 2e-5, fp_max_iter = 80, verify_nash = FALSE)
-solve_pair_sym <- function(pair_idx, out_idx, pair_tgt, out_tgt) {
-  pcaps <- pmax(1e-6, c(sum(bar_f_s1[pair_idx[1:2]]), sum(bar_f_s1[pair_idx[3:4]]), sum(bar_f_s1[pair_idx[5:6]])))
-  peval <- function(v, X) {
-    Xu <- X; Xu[pair_idx] <- v
-    pen <- 1e11 * (pmax(0, Xu[pair_idx[1]] + Xu[pair_idx[2]] - pcaps[1])^2 +
-                   pmax(0, Xu[pair_idx[3]] + Xu[pair_idx[4]] - pcaps[2])^2 +
-                   pmax(0, Xu[pair_idx[5]] + Xu[pair_idx[6]] - pcaps[3])^2)
-    Prof(Xu, pair_tgt, Tdif = -2, Sdif = 1) - pen
+# Load canonical Cool (S1) Symmetric Statutory Limit Mortality Cap payoffs persisted by Script 09
+# so Figure 1a Panel 4 aligns with Table 3 to 0.0000 M EUR drift; fall back to full multistart
+# L-BFGS-B + Nelder-Mead polish matching Script 09 if the cache has not been generated yet.
+canon_s1_path <- file.path(results_dir, ".canonical_sym_s1_payoffs.rds")
+if (file.exists(canon_s1_path)) {
+  cat("Loading canonical Cool symmetric statutory cap payoffs from Results/.canonical_sym_s1_payoffs.rds...\n")
+  sym_pay <- readRDS(canon_s1_path)
+} else {
+  cat("Reconstructing Cool symmetric statutory cap game (full multistart matching Script 09) for Fig 1 simplex panel...\n")
+  set.seed(2026)
+  ref_pts <- read.csv(file.path(project_dir, "Data", "ices_reference_points.csv"), stringsAsFactors = FALSE)
+  rs_tbl <- read.csv(file.path(project_dir, "Data", "eurostat_baltic_catch_shares_2015_2024.csv"), stringsAsFactors = FALSE)
+  get_rs <- function(sp_code) {
+    s <- rs_tbl[rs_tbl$Species == sp_code, ]
+    setNames(s$RS_Share, s$Country)[c("DK", "PL", "SE")]
   }
-  x <- bar_f_s1
-  for (it in 1:60) {
-    bp <- optim(x[pair_idx], fn = function(v) peval(v, x) / 1e9, method = "L-BFGS-B",
-                lower = rep(0, 6), upper = c(rep(pcaps[1], 2), rep(pcaps[2], 2), rep(pcaps[3], 2)), control = list(fnscale = -1, maxit = 400))$par
-    bo <- optim(x[out_idx], fn = function(v) { Xu <- x; Xu[out_idx] <- v; Prof(Xu, out_tgt, Tdif = -2, Sdif = 1) / 1e9 },
-                method = "L-BFGS-B", lower = rep(0, 3), upper = bar_f_s1[out_idx], control = list(fnscale = -1, maxit = 300))$par
-    xn <- x; xn[pair_idx] <- bp; xn[out_idx] <- bo
-    if (max(abs(xn - x)) < 2e-5) { x <- xn; break }
-    x <- x + 0.5 * (xn - x)
+  rs_vec <- c(get_rs("SPR"), get_rs("HER"), get_rs("COD"))
+  blim_k <- setNames(ref_pts$Blim_Tonnes * 1000, ref_pts$Species)[c("Sprat", "Herring", "Cod")]
+  starts_prec <- list(
+    c(0.2, 0, 0, 0, 0, 0, 0.8, 0, 0),
+    c(0.0, 0, 0, 0, 0, 0, 0.4, 0, 0),
+    c(0.5, 0, 0, 0, 0, 0, 0.7, 0, 0),
+    c(0.2, 0, 0, 0, 0, 0, 0.4, 0.1, 0.1),
+    c(0.3, 0, 0, 0, 0, 0, 0.5, 0.1, 0.1),
+    c(0.15, 0, 0, 0, 0, 0, 0.55, 0.05, 0.05)
+  )
+  for (k in 1:4) starts_prec[[length(starts_prec) + 1]] <- runif(9, 0.02, 0.65)
+  best_gc <- NULL
+  for (s0 in starts_prec) {
+    o1 <- optim(s0, function(v) Prof(v, "All", Tdif = -2, Sdif = 1, Blim_kg = blim_k, Blim_start_yr = 10, penalty_weight = 1e10) / 1e9,
+                method = "L-BFGS-B", lower = rep(0, 9), upper = rep(1, 9), control = list(fnscale = -1, maxit = 500))
+    o2 <- optim(pmin(1, pmax(0, o1$par)), function(v) {
+      if (any(v < 0) || any(v > 1)) return(-1e6)
+      Prof(v, "All", Tdif = -2, Sdif = 1, Blim_kg = blim_k, Blim_start_yr = 10, penalty_weight = 1e12) / 1e9
+    }, method = "Nelder-Mead", control = list(fnscale = -1, maxit = 5000, reltol = 1e-10))
+    pc <- pmin(1, pmax(0, o2$par))
+    vc <- Prof(pc, "All", Tdif = -2, Sdif = 1, Blim_kg = blim_k, Blim_start_yr = 10, penalty_weight = 1e12)
+    if (is.null(best_gc) || vc > best_gc$val) best_gc <- list(par = pc, val = vc)
   }
-  c(DK = Prof(x, "Den", Tdif = -2, Sdif = 1), PL = Prof(x, "Pol", Tdif = -2, Sdif = 1), SE = Prof(x, "Swe", Tdif = -2, Sdif = 1))
+  gc_opt <- best_gc$par
+  f_lim_s1 <- c(sum(gc_opt[1:3]), sum(gc_opt[4:6]), sum(gc_opt[7:9]))
+  bar_f_s1 <- pmax(1e-6, c(f_lim_s1[1] * rs_vec[1:3], f_lim_s1[2] * rs_vec[4:6], f_lim_s1[3] * rs_vec[7:9]))
+  eq_nc_sym <- solve_regime_equilibria(Td = -2, Sd = 1, F_upper_vec = bar_f_s1, verify_nash = TRUE)
+  solve_pair_sym <- function(pair_idx, out_idx, pair_tgt, out_tgt) {
+    pcaps <- pmax(1e-6, c(sum(bar_f_s1[pair_idx[1:2]]), sum(bar_f_s1[pair_idx[3:4]]), sum(bar_f_s1[pair_idx[5:6]])))
+    peval <- function(v, X) {
+      Xu <- X; Xu[pair_idx] <- v
+      pen <- 1e11 * (pmax(0, Xu[pair_idx[1]] + Xu[pair_idx[2]] - pcaps[1])^2 +
+                     pmax(0, Xu[pair_idx[3]] + Xu[pair_idx[4]] - pcaps[2])^2 +
+                     pmax(0, Xu[pair_idx[5]] + Xu[pair_idx[6]] - pcaps[3])^2)
+      Prof(Xu, pair_tgt, Tdif = -2, Sdif = 1) - pen
+    }
+    x <- bar_f_s1
+    for (it in 1:150) {
+      best_p <- NULL
+      for (s0 in list(pmin(1, pmax(0, x[pair_idx])), pmin(1, pmax(0, bar_f_s1[pair_idx])), pmin(1, pmax(0, gc_opt[pair_idx])))) {
+        o <- optim(s0, fn = function(v) peval(v, x) / 1e9, method = "L-BFGS-B",
+                   lower = rep(0, 6), upper = c(rep(pcaps[1], 2), rep(pcaps[2], 2), rep(pcaps[3], 2)), control = list(fnscale = -1, maxit = 800))
+        if (is.null(best_p) || o$value > best_p$value) best_p <- o
+      }
+      bo <- optim(pmin(bar_f_s1[out_idx], x[out_idx]), fn = function(v) { Xu <- x; Xu[out_idx] <- v; Prof(Xu, out_tgt, Tdif = -2, Sdif = 1) / 1e9 },
+                  method = "L-BFGS-B", lower = rep(0, 3), upper = bar_f_s1[out_idx], control = list(fnscale = -1, maxit = 600))$par
+      xn <- x; xn[pair_idx] <- best_p$par; xn[out_idx] <- bo
+      if (max(abs(xn - x)) < 5e-6) { x <- xn; break }
+      x <- x + 0.5 * (xn - x)
+    }
+    c(DK = Prof(x, "Den", Tdif = -2, Sdif = 1), PL = Prof(x, "Pol", Tdif = -2, Sdif = 1), SE = Prof(x, "Swe", Tdif = -2, Sdif = 1))
+  }
+  sym_pay <- list(
+    NC = eq_nc_sym$payoffs$NC,
+    GC = c(DK = Prof(gc_opt, "Den", Tdif = -2, Sdif = 1), PL = Prof(gc_opt, "Pol", Tdif = -2, Sdif = 1), SE = Prof(gc_opt, "Swe", Tdif = -2, Sdif = 1)),
+    C1 = solve_pair_sym(c(1, 2, 4, 5, 7, 8), c(3, 6, 9), "DenPol", "Swe"),
+    C2 = solve_pair_sym(c(1, 3, 4, 6, 7, 9), c(2, 5, 8), "DenSwe", "Pol"),
+    C3 = solve_pair_sym(c(2, 3, 5, 6, 8, 9), c(1, 4, 7), "PolSwe", "Den")
+  )
 }
-sym_pay <- list(
-  NC = eq_nc_sym$payoffs$NC,
-  GC = c(DK = Prof(gc_opt, "Den", Tdif = -2, Sdif = 1), PL = Prof(gc_opt, "Pol", Tdif = -2, Sdif = 1), SE = Prof(gc_opt, "Swe", Tdif = -2, Sdif = 1)),
-  C1 = solve_pair_sym(c(1, 2, 4, 5, 7, 8), c(3, 6, 9), "DenPol", "Swe"),
-  C2 = solve_pair_sym(c(1, 3, 4, 6, 7, 9), c(2, 5, 8), "DenSwe", "Pol"),
-  C3 = solve_pair_sym(c(2, 3, 5, 6, 8, 9), c(1, 4, 7), "PolSwe", "Den")
-)
 st_sym <- summarize_pfg_stability(sym_pay)
 
 build_simplex_bundle <- function(panel_name, v_N, fr_vec, v_2p, nbs_a, shap_a, pfg_a, nuc_a) {
@@ -311,8 +339,12 @@ fig3_a <- ggplot() +
   ) +
   theme_pub() +
   theme_stack_top() +
-  theme(panel.spacing.x = grid::unit(0.45, "lines")) +
-  guides(color = guide_legend(nrow = 2), shape = guide_legend(nrow = 2))
+  theme(
+    panel.spacing.x = grid::unit(0.32, "lines"),
+    legend.text = element_text(size = 9.4),
+    legend.key.width = grid::unit(1.3, "lines")
+  ) +
+  guides(color = guide_legend(nrow = 1), shape = guide_legend(nrow = 1))
 
 ## Fig 1b: Balanced side payments across alternative sharing rules
 nbs_cols <- stability_diag %>% select(all_of(c("Scenario", "NBS_Transfer_Den", "NBS_Transfer_Pol", "NBS_Transfer_Swe")))
@@ -369,13 +401,13 @@ fig3_b <- ggplot(fig3b_data, aes(x = Country, y = Transfer_M, fill = Country)) +
   ) +
   theme_pub() +
   theme_stack_bottom() +
-  theme(strip.text.y = element_text(size = 7.8, lineheight = 0.88), panel.spacing.y = grid::unit(0.35, "lines"))
+  theme(strip.text.y = element_text(size = 7.8, lineheight = 0.88), panel.spacing.y = grid::unit(0.26, "lines"))
 
-fig3 <- (fig3_a / fig3_b) +
-  plot_layout(heights = c(0.95, 1.35)) +
+fig3 <- (patchwork::free(fig3_a, side = "l") / fig3_b) +
+  plot_layout(heights = c(0.88, 1.32)) +
   plot_annotation(tag_levels = "a", tag_prefix = "(", tag_suffix = ")", theme = patchwork_tag_theme())
-ggsave(file.path(fig_dir, "Fig1_Simplex_and_Side_Payments.png"), fig3, width = 12.6, height = 10.6, dpi = 300)
-ggsave(file.path(fig_dir, "Fig1_Simplex_and_Side_Payments.pdf"), fig3, width = 12.6, height = 10.6)
+ggsave(file.path(fig_dir, "Fig1_Simplex_and_Side_Payments.png"), fig3, width = 12.6, height = 9.2, dpi = 300)
+ggsave(file.path(fig_dir, "Fig1_Simplex_and_Side_Payments.pdf"), fig3, width = 12.6, height = 9.2)
 
 ## Fig 2: Simulated spawning stock biomass under non-cooperation and full cooperation
 build_x_vector <- function(row_df) {
@@ -412,8 +444,8 @@ fig4 <- ggplot(fig4_long, aes(x = Year, y = Biomass_Mt, color = Structure, linet
     y = "Spawning stock biomass (million metric tons)"
   ) +
   theme_pub()
-ggsave(file.path(fig_dir, "Fig2_Biomass_Trajectories_NC_vs_GC.png"), fig4, width = 10.5, height = 7.0, dpi = 300)
-ggsave(file.path(fig_dir, "Fig2_Biomass_Trajectories_NC_vs_GC.pdf"), fig4, width = 10.5, height = 7.0)
+ggsave(file.path(fig_dir, "Fig2_Biomass_Trajectories_NC_vs_GC.png"), fig4, width = 10.5, height = 6.5, dpi = 300)
+ggsave(file.path(fig_dir, "Fig2_Biomass_Trajectories_NC_vs_GC.pdf"), fig4, width = 10.5, height = 6.5)
 
 ## Export Results/Tables Markdown files (Manuscript Table 2 + SI Tables S1 and S5) without abbreviations
 

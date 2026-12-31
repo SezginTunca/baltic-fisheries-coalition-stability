@@ -37,10 +37,10 @@ oecd <- read.csv("Data/oecd_fse_baltic_summary.csv", stringsAsFactors = FALSE)
 sols_v2 <- read.csv("Results/Coalition_Solutions.csv", stringsAsFactors = FALSE)
 payoffs_v2 <- read.csv("Results/Coalition_Payoffs.csv", stringsAsFactors = FALSE)
 
-# Deflate OECD FSE budgets (2015-2020 DK mean HICP/2012 = 1.0504; 2015-2022 PL/SE mean HICP/2012 = 1.0789)
-# Using Eurostat EA HICP (2012=98.06):
-#   2015-2020: mean(100.00, 100.23, 101.78, 103.90, 105.40, 105.80) = 102.8517 -> / 98.06 = 1.0489
-#   2015-2022: mean(..., 108.80, 118.80) = 105.5888 -> / 98.06 = 1.0768
+# Deflate nominal OECD FSE annual budgets to constant 2012 euros via Eurostat Euro-area HICP (2012 = 98.06,
+# consistent with Code/00_Prepare_Matched_Prices.py):
+#   DK (2015-2020): mean(100.00, 100.23, 101.78, 103.90, 105.40, 105.80) = 102.8517 -> / 98.06 = 1.0489
+#   PL & SE (2015-2022): mean(..., 108.80, 118.80) = 105.5888 -> / 98.06 = 1.0768
 oecd_defl <- c(DK = 1.0489, PL = 1.0768, SE = 1.0768)
 fse_tot_nom <- setNames(oecd$Total_FSE_MEUR_yr, oecd$Country)[c("DK", "PL", "SE")]
 fse_cap_nom <- setNames(oecd$Cap_CostReducing_MEUR_yr, oecd$Country)[c("DK", "PL", "SE")]
@@ -62,16 +62,24 @@ ann_cost_meur <- sapply(c("DK", "PL", "SE"), function(cc) {
   (cost_npv / pv_factor(ECON_DISCOUNT[[cc]], t_max + 1)) / 1e6
 })
 
-# Eurostat fish_ca_atl27 Baltic share of total EU Atlantic Area 27 catches for DK, PL, SE:
-# DK operates large North Sea/Skagerrak pelagic & demersal fleets (~20% Baltic share);
-# SE harvests in Kattegat/Skagerrak & Baltic (~45% Baltic share);
-# PL harvests predominantly in the Baltic (~75% Baltic share of coastal/Baltic support).
-baltic_attr_weight <- c(DK = 0.20, PL = 0.75, SE = 0.45)
-emp_sub_ratio <- setNames(pmin(0.45, (baltic_attr_weight * fse_cap_real2012) / pmax(1, ann_cost_meur)), c("DK", "PL", "SE"))
-cat("Country-specific Baltic-attributed OECD cost-subsidy ratios:",
+# Empirical Eurostat fish_ca_atl27 Baltic Sea (SD 22-32: 27.3.b-d) share of total Area 27 catches (2015-2024 mean):
+# Read directly from Data/eurostat_baltic_area27_shares_2015_2024.csv (DK = 8.46%, PL = 81.81%, SE = 60.27%).
+baltic_sh_df <- read.csv("Data/eurostat_baltic_area27_shares_2015_2024.csv", stringsAsFactors = FALSE)
+baltic_attr_weight <- setNames(baltic_sh_df$Baltic_SD22_32_Share, baltic_sh_df$Country)[c("DK", "PL", "SE")]
+stopifnot(length(baltic_attr_weight) == 3, all(is.finite(baltic_attr_weight)), all(baltic_attr_weight > 0))
+raw_sub_ratio <- (baltic_attr_weight * fse_cap_real2012) / pmax(1, ann_cost_meur)
+emp_sub_ratio <- setNames(pmin(0.45, raw_sub_ratio), c("DK", "PL", "SE"))
+cat("Eurostat SD 22-32 Baltic catch shares:",
+    paste(names(baltic_attr_weight), sprintf("%.2f%%", 100 * baltic_attr_weight), collapse = ", "), "\n")
+cat("Uncapped Baltic-attributed OECD cost-subsidy ratios:",
+    paste(names(raw_sub_ratio), sprintf("%.1f%%", 100 * raw_sub_ratio), collapse = ", "), "\n")
+cat("Applied (capped <=45%) Baltic-attributed OECD cost-subsidy ratios:",
     paste(names(emp_sub_ratio), sprintf("%.1f%%", 100 * emp_sub_ratio), collapse = ", "), "\n")
 
-# Helper to compute cash-balanced transfer record from payoffs list
+# Build Proposition 2 fiscal feasibility and subsidy distortion row (Eq. (10), Eq. (11), Eqs. (A.3)-(A.4)).
+# Note: PFG_DK_Tr_MEUR stores the exact nucleolus transfer st$Exact_Nuc_Tr[["DK"]] / 1e6 (identical to
+# egalitarian core sharing on all positive-core rows here, and equal to the unique pre-nucleolus reference
+# transfer on empty-core rows where the imputation set is empty).
 build_fiscal_row <- function(analysis_label, regime_label, sc, payoffs_list, st, max_dev_meur = 0.0) {
   cb <- compute_cash_balanced_transfers(
     gc_vec = payoffs_list$GC,
@@ -164,6 +172,9 @@ p_baltic <- get_pr_list("Baltic-calibrated dockside (2020-2024, 2012 EUR)")
 p_matched <- get_pr_list("Matched all-use (2020-2021, 2012 EUR)")
 
 cat("Solving Baltic-calibrated (2020-2024), Matched (2020-2021), & Subsidy Sensitivity benchmarks in parallel...\n")
+# Operating-cost subsidies enter compute_fleet_series() via cost_mult = 1 - sigma_n (Eq. (11) & Eq. (A.6)):
+# asymmetric subsidies on Poland (44.1%) and Sweden (37.3%) raise their outsider pelagic profitability without
+# raising grand-coalition pelagic revenue (where their pelagic effort is zero), emptying the free-rider core.
 sub_configs <- list(
   list(analysis = "Fiscal Feasibility", regime = "Baltic-calibrated dockside (2020-2024, 2012 EUR, 1.20x cost)", price_ovr = p_baltic, cm = c(DK=1.20, PL=1.20, SE=1.20)),
   list(analysis = "Fiscal Feasibility", regime = "Matched all-use (2020-2021, 2012 EUR)", price_ovr = p_matched, cm = c(DK=1, PL=1, SE=1)),
@@ -173,21 +184,32 @@ sub_configs <- list(
 )
 sub_grid <- expand.grid(cfg_idx = seq_along(sub_configs), sc = names(SCENARIO_PARAMS), stringsAsFactors = FALSE)
 
+canon_cache_path <- "Results/.canonical_modern_payoffs.rds"
+canon_modern <- if (file.exists(canon_cache_path)) readRDS(canon_cache_path) else list()
+
 sub_res <- parallel::mclapply(seq_len(nrow(sub_grid)), function(idx) {
   tryCatch({
     set.seed(6000L + idx)
     cfg <- sub_configs[[sub_grid$cfg_idx[idx]]]
     sc <- sub_grid$sc[idx]
     sp <- SCENARIO_PARAMS[[sc]]
-    eq <- solve_regime_equilibria(
-      Td = sp$Tdif, Sd = sp$Sdif, price_override = cfg$price_ovr, cost_mult = cfg$cm,
-      fp_damping = 0.4, fp_max_iter = 350, verify_nash = TRUE
-    )
-    stopifnot(eq$all_converged, eq$max_dev_meur < 0.05)
-    st <- summarize_pfg_stability(eq$payoffs)
-    rw <- build_fiscal_row(cfg$analysis, cfg$regime, sc, eq$payoffs, st, eq$max_dev_meur)
+    ckey <- paste(cfg$regime, sc, sep = "|")
+    if (cfg$analysis == "Fiscal Feasibility" && !is.null(canon_modern[[ckey]])) {
+      pay_use <- canon_modern[[ckey]]$payoffs
+      mdev_use <- canon_modern[[ckey]]$max_dev_meur
+    } else {
+      eq <- solve_regime_equilibria(
+        Td = sp$Tdif, Sd = sp$Sdif, price_override = cfg$price_ovr, cost_mult = cfg$cm,
+        fp_damping = 0.4, fp_max_iter = 350, verify_nash = TRUE
+      )
+      stopifnot(eq$all_converged, eq$max_dev_meur < 0.05)
+      pay_use <- eq$payoffs
+      mdev_use <- eq$max_dev_meur
+    }
+    st <- summarize_pfg_stability(pay_use)
+    rw <- build_fiscal_row(cfg$analysis, cfg$regime, sc, pay_use, st, mdev_use)
     cv <- if (cfg$analysis == "Fiscal Feasibility") {
-      c_df <- compute_cash_balanced_curve(eq$payoffs$GC, st$FR, st$V_2P, discounts = ECON_DISCOUNT, t_max = 80)
+      c_df <- compute_cash_balanced_curve(pay_use$GC, st$FR, st$V_2P, discounts = ECON_DISCOUNT, t_max = 80)
       c_df$Regime <- cfg$regime
       c_df$Scenario <- sc
       c_df

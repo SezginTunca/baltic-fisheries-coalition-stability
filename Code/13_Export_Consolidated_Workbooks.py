@@ -2,9 +2,9 @@
 """
 13_Export_Consolidated_Workbooks.py
 Consolidates all raw/derived input CSVs (Data/*.csv) and model result CSVs (Results/*.csv)
-into two verified multi-sheet Excel replication workbooks in Submission/:
-  - Submission/Input_Data_Consolidated.xlsx
-  - Submission/Results_Consolidated.xlsx
+into two verified multi-sheet Excel replication workbooks in Manuscript_Source/:
+  - Manuscript_Source/Input_Data_Consolidated.xlsx
+  - Manuscript_Source/Results_Consolidated.xlsx
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "Data"
 RESULTS_DIR = ROOT / "Results"
-SUB_DIR = ROOT / "Submission"
+SUB_DIR = ROOT / "Manuscript_Source"
 SUB_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -84,11 +84,13 @@ def write_workbook(csv_paths: list[Path], out_path: Path, dict_title: str, descr
 def main() -> None:
     input_desc = {
         "eu_law_mare_compliance_stateaid.csv": "EU Quantitative Law Database (euip, eusa) DG MARE infringement and NACE 03 State-aid records",
+        "eurostat_baltic_area27_shares_2015_2024.csv": "Eurostat fish_ca_atl27 2015-2024 Baltic Sea (SD 22-32 & 27.3.d) shares of total Northeast Atlantic (Area 27) catches",
         "eurostat_baltic_catch_shares_2015_2024.csv": "Eurostat fish_ca_atl27 2015-2024 Baltic Area 27.3.d national catch shares",
         "eurostat_baltic_prices_2018_2025.csv": "Summary nominal Eurostat fish_ld_main price series (2018-2025)",
         "eurostat_baltic_prices_annual.csv": "Annual nominal Eurostat fish_ld_main prices by country, species, and destination use",
         "eurostat_baltic_prices_annual_deflated.csv": "Annual Eurostat prices deflated to constant 2012 real euros via Euro-area HICP",
         "eurostat_baltic_prices_matched_real2012.csv": "Matched-period and stress-test contemporary price vectors in constant 2012 real euros",
+        "eurostat_landings_volumes_tpw_2020_2024.csv": "Eurostat fish_ld_main 2020-2024 landing volumes (tonnes product weight) by industrial reduction vs human consumption",
         "gfw_baltic_eez_effort.csv": "Global Fishing Watch Baltic EEZ apparent fishing effort context",
         "ices_baltic_assessments.csv": "ICES Stock Assessment Graphs time series for Baltic sprat, herring, and cod",
         "ices_reference_points.csv": "ICES Blim, Bpa, FMSY, and composite 2023-2024 initial biomass calibration",
@@ -99,17 +101,19 @@ def main() -> None:
         "ram_baltic_ssb.csv": "RAM Legacy v4.44 Baltic spawning-stock biomass historical series",
     }
     res_desc = {
-        "All_Scenarios_Nucleolus_Audit.csv": "Pairwise coalition margins, core membership, and exact nucleolus verification across all scenarios",
+        "All_Scenarios_Nucleolus_Audit.csv": "Pairwise coalition margins, core membership, egalitarian core transfer (PFG_DK_Tr_MEUR; exact core formula when S_PFG > 0, NBS fallback on empty-core rows in sensitivity/conservation sheets), and exact nucleolus/pre-nucleolus transfer (Exact_Nuc_DK_Tr_MEUR) across all scenarios",
         "Biomass_Trajectories_NC_vs_GC.csv": "81-year deterministic spawning-stock biomass paths under non-cooperation and full cooperation",
         "Cash_Balanced_Horizon_Curves.csv": "Proposition 2 continuous K=1..81 annually balanced transfer margin m(K) and demand ratio Phi(K) curves",
         "Coalition_Payoffs.csv": "Baseline national and aggregate NPVs across all 5 coalition structures and 3 climate regimes",
         "Coalition_Solutions.csv": "Baseline equilibrium partial fishing mortalities and solver diagnostics",
         "Discount_Rate_Sweep.csv": "Common social discount rate sweep (delta = 0.02 to 0.05) across 3 climate regimes",
+        "Empirical_Validation_and_Joint_Policy.csv": "Joint Art. 16(8) corridor + cod moratorium equilibria, ICES cod-productivity sweep, Eurostat TPW/asymmetric-cost checks, and OECD S03 fuel-subsidy audit",
         "ICES_Precautionary_and_PostCollapse.csv": "Unilateral coalition Blim, symmetric statutory Blim, Bpa buffer, and composite 2023-2024 stock runs",
-        "ISIMIP3b_Forcing_Sensitivity.csv": "Transient climate sensitivity to salinity lag specification and environmental forcing multiplier",
-        "ISIMIP3b_IDP_Checkpoints.csv": "Piecewise open-loop decadal continuation subgames (2025-2085) along GC state",
-        "ISIMIP3b_IDP_GCM_Band.csv": "Individual CMIP6 ESM decadal continuation spread and closed-loop feedback HCR continuation (2025-2085)",
-        "ISIMIP3b_SSP_Stability.csv": "Full-horizon 2025-2100 CMIP6 coalition games across 3 SSPs and 3 ESMs + ensemble mean",
+        "ISIMIP3b_CodCollapse_Stability.csv": "Persistent Eastern Baltic cod collapse (0.22x productivity) and EU bycatch moratorium under primary 2025-2100 transient warming pathways (x0_2024 start, central -0.4 psu bottom-salinity ramp)",
+        "ISIMIP3b_Forcing_Sensitivity.csv": "Transient climate sensitivity across bottom-salinity ramps (0.0, -0.4, -1.0 psu), uncorrected ESM sea-surface salinity stress test, salinity lag timing, and forcing slope perturbations (24 runs, x0_2024 start)",
+        "ISIMIP3b_IDP_Checkpoints.csv": "Piecewise open-loop decadal continuation subgames (2025-2085) along GC state initialized at x0_2024 under primary forcing",
+        "ISIMIP3b_IDP_GCM_Band.csv": "Individual CMIP6 ESM decadal continuation spread and closed-loop feedback HCR continuation (2025-2085, x0_2024 start)",
+        "ISIMIP3b_SSP_Stability.csv": "Full-horizon 2025-2100 transient coalition games across 3 SSPs and 3 uncorrected ISIMIP3b ESMs + ensemble mean (x0_2024 start, central -0.4 psu bottom-salinity ramp, all-GCM Nash checks)",
         "Legacy_vs_Repaired_Comparison.csv": "Comparison of 2019 published benchmark vs repaired BALMAR bioeconomic model",
         "Modern_Prices_Stability.csv": "Coalition stability across HICP-deflated constant-2012-euro contemporary price regimes",
         "OECD_Fiscal_and_Subsidy_Distortion.csv": "Annually balanced 15-year and 81-year escrow transfers vs OECD FSE budgets and subsidy runs",
@@ -127,7 +131,10 @@ def main() -> None:
         "Zero_Stock_Diagnostics.csv": "Zero-stock year counts and terminal biomass across baseline, smooth-refuge, and closed-loop HCR models",
     }
 
-    write_workbook(list(DATA_DIR.glob("*.csv")), SUB_DIR / "Input_Data_Consolidated.xlsx", "Data_Dictionary", input_desc)
+    # Exclude unused contextual CSVs (e.g., gfw_baltic_eez_effort.csv) so Input_Data_Consolidated contains only datasets actively used in the study
+    excluded_inputs = {"gfw_baltic_eez_effort.csv"}
+    input_csvs = [p for p in DATA_DIR.glob("*.csv") if p.name not in excluded_inputs]
+    write_workbook(input_csvs, SUB_DIR / "Input_Data_Consolidated.xlsx", "Data_Dictionary", input_desc)
     write_workbook(list(RESULTS_DIR.glob("*.csv")), SUB_DIR / "Results_Consolidated.xlsx", "Results_Dictionary", res_desc)
 
 

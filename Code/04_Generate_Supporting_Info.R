@@ -228,7 +228,7 @@ if (file.exists(file.path(results_dir, "ICES_Precautionary_and_PostCollapse.csv"
   ices_clean <- c(
     `Coalition-only limit floor (Blim, t>=10)` = "Unilateral coalition limit biomass floor",
     `Symmetric statutory limit cap (all fleets)` = "Symmetric statutory limit mortality cap",
-    `Coalition-only precautionary buffer (Bpa sprat/cod)` = "Unilateral coalition precautionary buffer (sprat and cod)",
+    `Coalition-only precautionary buffer (Bpa sprat/cod)` = "Unilateral coalition precautionary threshold (sprat and cod)",
     `Composite 2023-2024 post-collapse stock` = "Composite 2023-2024 post-collapse stock",
     `Persistent cod collapse and bycatch moratorium` = "Persistent cod collapse and bycatch moratorium"
   )
@@ -314,6 +314,8 @@ if (file.exists(file.path(results_dir, "OECD_Fiscal_and_Subsidy_Distortion.csv")
       PairSlack_PLSE_MEUR = PairSlack_PLSE_MEUR,
       Delta_Core_NonEmpty = Delta_Core_NonEmpty,
       PFG_Is_DeltaNucleolus = PFG_Is_DeltaNucleolus,
+      # Note: Script 11 already populates PFG_DK_Tr_MEUR with Exact_Nuc_Tr[["DK"]] / 1e6
+      # (identical to egalitarian transfer on positive-core uniform subsidy runs; pre-nucleolus on empty-core OECD rows).
       PFG_DK_Tr_MEUR = PFG_DK_Tr_MEUR,
       Exact_Nuc_DK_Tr_MEUR = PFG_DK_Tr_MEUR
     )
@@ -402,6 +404,50 @@ if (file.exists(sweep_path)) {
       `Core non-empty` = ifelse(Core_NonEmpty, "Yes", "No")
     )
   write_pipe_table(table_s8, file.path(tbl_dir, "TableS8_QuotaSwap_and_CostPrice_Audit.md"), align = c("left", "left", "left", "right", "right", "right", "right", "right", "right", "right", "left"))
+}
+
+## Table S10 (SI Table S16): Empirical validation & joint-policy sensitivity suite
+val_path <- file.path(results_dir, "Empirical_Validation_and_Joint_Policy.csv")
+if (file.exists(val_path)) {
+  val_df <- read.csv(val_path, stringsAsFactors = FALSE)
+  panel_map <- c(
+    A_Joint_Corridor_CodMoratorium = "Joint quota corridor and cod moratorium",
+    B_Cod_Productivity_Sensitivity = "Cod collapse productivity band",
+    C_Utilization_and_CostAsymmetry = "Utilization weights and fleet costs",
+    D_Empirical_Subsidy_Sensitivity = "Fuel and catch-share subsidy attribution"
+  )
+  clean_spec <- function(s) {
+    s <- gsub(" \\| ", ", ", s)
+    s <- gsub("2012 EUR", "2012 euros", s, fixed = TRUE)
+    s <- gsub("1\\.20x cost", "1.20 times cost", s)
+    s <- gsub("Baltic-calibrated dockside", "Baltic dockside", s, fixed = TRUE)
+    s <- gsub("eta=", "corridor ", s, fixed = TRUE)
+    s <- gsub("cod_mult=", "cod multiplier ", s, fixed = TRUE)
+    s <- gsub("mean cod SSB=", "mean cod biomass ", s, fixed = TRUE)
+    s <- gsub("100% IND", "100% industrial", s, fixed = TRUE)
+    s <- gsub("Eurostat TPW-weighted", "Eurostat volume-weighted", s, fixed = TRUE)
+    s <- gsub("DK 1.00x, SE 0.95x, PL 0.75x", "Denmark 1.00, Sweden 0.95, Poland 0.75", s, fixed = TRUE)
+    s <- gsub("OECD S03 fuel-only x SD22-32", "OECD fuel-only support, Baltic SD 22-32 shares", s, fixed = TRUE)
+    s <- gsub("OECD Cap-FSE x 27.3.d shares", "OECD cost-reducing support, Area 27.3.d shares", s, fixed = TRUE)
+    s <- gsub("OECD Cap-FSE x uniform 33%", "OECD cost-reducing support, uniform 33% shares", s, fixed = TRUE)
+    s <- gsub("DK ", "Denmark ", s, fixed = TRUE)
+    s <- gsub("PL ", "Poland ", s, fixed = TRUE)
+    s <- gsub("SE ", "Sweden ", s, fixed = TRUE)
+    s
+  }
+  table_s10 <- val_df %>%
+    transmute(
+      `Validation block` = panel_map[Panel],
+      `Specification` = clean_spec(Specification),
+      `Climate regime` = scenario_labels[Scenario],
+      `Cooperative gain` = sprintf("%.1f", Surplus_MEUR),
+      `Free-rider margin` = sprintf("%.1f", PFG_Slack_MEUR),
+      `Margin share (%)` = sprintf("%.1f", Rel_Margin_Pct),
+      `Denmark transfer` = sprintf("%.1f", Exact_Nuc_DK_Tr_MEUR),
+      `Pelagic retained (%)` = ifelse(is.na(PL_SE_Pelagic_Retained_Pct), "Not applicable", sprintf("%.1f", PL_SE_Pelagic_Retained_Pct)),
+      `Core stable` = ifelse(Delta_Core_NonEmpty, "Yes", "No")
+    )
+  write_pipe_table(table_s10, file.path(tbl_dir, "TableS10_Empirical_Validation_and_Joint_Policy.md"), align = c("left", "left", "left", rep("right", 5), "left"))
 }
 
 ## Fig S3: Equilibrium annual fishing mortality rates

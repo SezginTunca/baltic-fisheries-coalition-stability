@@ -1,11 +1,11 @@
 #!/usr/bin/env Rscript
 # 02_Bargaining_and_Stability.R
-# Computes:
-#   1. Individual Rationality (gamma-core standalone NC threat points) and 2-player coalition values
-#   2. Symmetric Nash bargaining solution (NBS) and side-payment transfers
-#   3. Characteristic-Function (gamma) Shapley Value and Partition-Function (delta) Shapley Value
-#   4. Full Bondareva-Shapley gamma-core & delta-core diagnostics, nucleolus equivalence,
-#      and the egalitarian core allocation (x_n^PFG = FR_n + S_PFG / 3)
+# Implements Stage 4 cooperative allocation and coalition-stability diagnostics (Eqs. (7)-(9),
+# Proposition 1, and Appendix A Eq. (A.1)) on the baseline payoffs from Results/Coalition_Payoffs.csv:
+#   1. Standalone individual rationality (gamma-core) and bilateral coalition worths v({j,k})
+#   2. Symmetric Nash bargaining (NBS) and gamma-/delta-Shapley allocations (Eq. (7))
+#   3. Bondareva-Shapley delta-core checks (Eq. (8)) and egalitarian core transfers (Eq. (9))
+#   4. Proposition 1(i) exact nucleolus coincidence test (min pairwise margin >= S_PFG / 3, Eq. (A.1))
 
 get_script_path <- function() {
   cmd_args <- commandArgs(trailingOnly = FALSE)
@@ -67,6 +67,8 @@ for (s in unique(payoffs$Scenario)) {
   v_23 <- c3$Poland_NPV + c3$Sweden_NPV
   v_123 <- gc$Total_NPV
 
+  # Three-player Shapley weights |S|!(3 - |S| - 1)!/6 yield (2/6, 1/6, 1/6, 2/6) across empty,
+  # singleton, and bilateral coalitions (Eq. (7)).
   shap_den <- (1 / 6) * (2 * v_1 + (v_12 - v_2) + (v_13 - v_3) + 2 * (v_123 - v_23))
   shap_pol <- (1 / 6) * (2 * v_2 + (v_12 - v_1) + (v_23 - v_3) + 2 * (v_123 - v_13))
   shap_swe <- (1 / 6) * (2 * v_3 + (v_13 - v_1) + (v_23 - v_2) + 2 * (v_123 - v_12))
@@ -93,14 +95,16 @@ for (s in unique(payoffs$Scenario)) {
   }
   stopifnot(abs((pfg_den + pfg_pol + pfg_swe) - v_123) < 1e-3)
 
-  # Full Bondareva-Shapley delta-core non-emptiness diagnostics
+  # Exact Bondareva-Shapley delta-core inequalities (Eq. (8)): positive singleton surplus S_PFG,
+  # all three pair-plus-outsider bounds v(N) >= v({j,k}) + FR_m, and balancedness 2v(N) >= sum v({j,k}).
   bs_pair_dkpl <- v_123 - (v_12 + fr_swe)
   bs_pair_dkse <- v_123 - (v_13 + fr_pol)
   bs_pair_plse <- v_123 - (v_23 + fr_den)
   bs_bal_2vn <- 2 * v_123 - (v_12 + v_13 + v_23)
   delta_core_nonempty <- (pfg_slack >= 0) && (bs_pair_dkpl >= 0) && (bs_pair_dkse >= 0) && (bs_pair_plse >= 0) && (bs_bal_2vn >= 0)
 
-  # 2-player coalition slacks under PFG allocation & Nucleolus equivalence test
+  # Proposition 1(i) & Eq. (A.1): x^PFG coincides with the exact three-player nucleolus whenever every
+  # bilateral coalition slack meets or exceeds the singleton slack cutoff S_PFG / 3.
   pfg_ps_dkpl <- (pfg_den + pfg_pol) - v_12
   pfg_ps_dkse <- (pfg_den + pfg_swe) - v_13
   pfg_ps_plse <- (pfg_pol + pfg_swe) - v_23

@@ -39,7 +39,9 @@ dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
 
 n_cores <- min(6L, max(1L, parallel::detectCores() - 1L))
 
-# Calibrate empirical non-coalition Baltic fishing mortality F_other from ICES & Eurostat 2015-2024
+# Calibrate empirical non-coalition Baltic fishing mortality F_other (Eq. (2)) from ICES 2015-2024
+# total catches and Eurostat 3-country catch totals: fringe mortality scales non-coalition catch share
+# against observed mean ICES mortality (capped at 0.45 yr^-1), yielding (0.2005, 0.1827, 0.1219) yr^-1.
 ices_df <- read.csv("Data/ices_baltic_assessments.csv", stringsAsFactors = FALSE)
 eu3_df <- read.csv("Data/eurostat_baltic_catch_shares_2015_2024.csv", stringsAsFactors = FALSE)
 calc_fringe_F <- function(sp_ices, sp_eu) {
@@ -270,7 +272,9 @@ for (item in sens_res) {
 zero_df <- bind_rows(zero_rows)
 write.csv(zero_df, file.path(results_dir, "Zero_Stock_Diagnostics.csv"), row.names = FALSE)
 
-# 3. Stochastic MAR(1) Monte Carlo (M = 200 CRN draws, set.seed(2026)): Open-Loop vs Closed-Loop HCR
+# 3. Stochastic MAR(1) Monte Carlo (M = 200 CRN draws, eps_t ~ N(0, I_3) entering Eq. (1) via Q*eps_t):
+# Compares open-loop equilibrium policies against closed-loop hockey-stick feedback control across
+# identical shock sequences (Common Random Numbers) to isolate biological stabilization gains.
 cat("Running stochastic MAR(1) Monte Carlo (M = 200 CRN draws: Open-Loop vs Closed-Loop HCR)...\n")
 set.seed(2026)
 M_draws <- 200

@@ -1,11 +1,15 @@
 # 00_Model_Core.R
-# Single source of truth for the repaired and empirically extended Baltic Sea multispecies bioeconomic model.
-# Core extensions beyond the baseline BALMAR model:
-#   - simulate_biomass(): time-varying climate anomalies (T_anom_vec / S_anom_vec), initial stock override (x0_override),
-#     external Baltic fleet mortality (F_other), salinity lag modes (pscal_mode), stock floors (bio_floor_mode), and hockey-stick HCR
-#   - compute_fleet_series(): exogenous price regimes (price_override), cost multipliers (cost_mult), harvest mortality (catch_mode), and effort-share pelagic cost
-#   - Prof(): unified coalition objective supporting optional limit spawning-biomass floor penalties (Blim_kg)
+# Single source of truth for the Baltic Sea multispecies bioeconomic model (Eqs. (1)-(6), (B.1)-(B.5)).
+# Every baseline, sensitivity, policy, climate, and validation script sources this file so stock dynamics,
+# fleet revenues, harvesting expenditures, and discounting follow identical units and indexing:
+#   - Physical stocks: dimensionless normalized MAR(1) indices x_{i,t} scaled to kg via kappa_i (Eq. (B.5))
+#   - Monetary flows: constant 2012 euros (EUR) discounted over t = 0..t_max (81 periods in stationary games)
+#   - Fishing effort: annual fishing mortalities F_{i,n} in [0, 1] (year^-1), ordered (Fs_DK..SE, Fh_DK..SE, Fc_DK..SE)
 
+# Coupled BALMAR MAR(1) community coefficients from Lindegren et al. (2009) and Tunca et al. (2019).
+# Rows follow (sprat, herring, cod): diagonal terms capture persistence, off-diagonals capture
+# predation and competition (e.g., cod predation a_{sc} = -0.0673 and a_{hc} = -0.1038; herring prey
+# support for cod a_{ch} = +0.2087). Matrix B maps pooled mortalities and hydrography (T, P, S) to stocks.
 BALMAR_PAR <- c(
   0.89833095, 0.01141601, -0.06728028,
   -0.09111915, 0.87418908, -0.10378880,
@@ -14,25 +18,28 @@ BALMAR_PAR <- c(
   0.08465319, 0.1520546, 0.1043749
 )
 
-BALMAR_A <- matrix(BALMAR_PAR[1:9], nrow = 3, ncol = 3, byrow = TRUE)
-BALMAR_B <- matrix(0, nrow = 3, ncol = 6)
-BALMAR_B[c(1, 5, 9, 10, 14, 18)] <- BALMAR_PAR[10:15]
-BALMAR_Q <- sqrt(matrix(c(0.1071124, 0, 0, 0, 0.01448456, 0, 0, 0, 0.04295247), 3, 3, byrow = TRUE))
-BALMAR_KAPPA <- c(465395.9834, 406165.401, 208287.0018) * 1000
-BALMAR_UMEAN <- c(0.2781214, 0.2751607, 0.910525, 5.974482, 3.964481, 9.632619)
-BALMAR_NZERO <- c(1.788666, 2.259261, 1.489808)
+BALMAR_A <- matrix(BALMAR_PAR[1:9], nrow = 3, ncol = 3, byrow = TRUE)   # Eq. (B.1): 3x3 interaction matrix
+BALMAR_B <- matrix(0, nrow = 3, ncol = 6)                                # Eq. (B.2): 3x6 harvest & climate forcing
+BALMAR_B[c(1, 5, 9, 10, 14, 18)] <- BALMAR_PAR[10:15]                    # R column-major: (1,1),(2,2),(3,3),(1,4),(2,5),(3,6)
+BALMAR_Q <- sqrt(matrix(c(0.1071124, 0, 0, 0, 0.01448456, 0, 0, 0, 0.04295247), 3, 3, byrow = TRUE)) # Eq. (B.3)
+BALMAR_KAPPA <- c(465395.9834, 406165.401, 208287.0018) * 1000           # Eq. (B.5): tonnes -> kg per normalized unit
+BALMAR_UMEAN <- c(0.2781214, 0.2751607, 0.910525, 5.974482, 3.964481, 9.632619) # 1975-2010 historical forcing mean
+BALMAR_NZERO <- c(1.788666, 2.259261, 1.489808)                          # Baseline normalized SSB0 (832.4, 917.6, 310.3 kt)
 
+# Baseline economic calibration in constant 2012 euros (Manuscript Table 1; Nieminen et al., 2016).
+# Denmark pairs higher herring prices with the lowest real discount rate (3.5% vs 5.3% PL and 4.1% SE),
+# which drives pelagic specialization under unconstrained joint optimization.
 ECON_PRICES <- list(
-  sprat = c(DK = 0.25, PL = 0.19, SE = 0.25),
-  herring = c(DK = 0.25, PL = 0.19, SE = 0.19),
-  cod = c(DK = 1.81, PL = 0.95, SE = 1.47)
+  sprat = c(DK = 0.25, PL = 0.19, SE = 0.25),   # EUR/kg
+  herring = c(DK = 0.25, PL = 0.19, SE = 0.19), # EUR/kg
+  cod = c(DK = 1.81, PL = 0.95, SE = 1.47)      # EUR/kg
 )
-ECON_DISCOUNT <- c(DK = 0.035, PL = 0.053, SE = 0.041)
-ECON_COD_COST <- c(DK = 4.86, PL = 3.45, SE = 5.64)
-ECON_CE <- 3524
-ECON_CT <- 703
-ECON_QE <- 0.00004338
-ECON_QT <- 0.0000047115
+ECON_DISCOUNT <- c(DK = 0.035, PL = 0.053, SE = 0.041) # Annual real discount rates delta_n
+ECON_COD_COST <- c(DK = 4.86, PL = 3.45, SE = 5.64)    # Demersal cost c_{c,n} (EUR/kg)
+ECON_CE <- 3524                                        # Herring daily pelagic operating cost c_e (EUR/day)
+ECON_CT <- 703                                         # Sprat daily pelagic operating cost c_t (EUR/day)
+ECON_QE <- 0.00004338                                  # Herring catchability q_e (year^-1 / day); b = c_e/q_e
+ECON_QT <- 0.0000047115                                # Sprat catchability q_t (year^-1 / day); a = c_t/q_t
 
 SCENARIO_PARAMS <- list(
   BS = list(Tdif = 0, Sdif = 0, label = "Base (BS)"),
@@ -40,6 +47,12 @@ SCENARIO_PARAMS <- list(
   S2 = list(Tdif = 2, Sdif = -1, label = "High T / Low S (S2)")
 )
 
+# Simulate spawning-stock biomass trajectories (kg, 3 x (t_max + 1)) via Eqs. (1)-(3) and (B.4).
+# Under constant stationary climates (Td, Sd fixed), salinity S_t is time-invariant so all pscal_mode
+# options yield identical Pseudocalanus forcing; transient CMIP6 runs explicitly pass pscal_mode = "lag2"
+# to enforce causal two-year lagged salinity P_t = -0.4700 + 0.4604 * S_{t-2} without circular wrapping.
+# Historical equilibrium runs apply u_0 = BALMAR_UMEAN on the initial transition t = 0 -> 1 (SI Section S1),
+# whereas post-collapse, cod-moratorium, and decadal continuation runs pass u0_mode = "endogenous".
 simulate_biomass <- function(X, Td = 0, Sd = 0, t_max = 80, eps_mat = NULL,
                              T_anom_vec = NULL, S_anom_vec = NULL, x0_override = NULL,
                              F_other = c(0, 0, 0), pscal_mode = "legacy_wrap",
@@ -111,6 +124,8 @@ simulate_biomass <- function(X, Td = 0, Sd = 0, t_max = 80, eps_mat = NULL,
   A_eff <- if (is.null(A_override)) BALMAR_A else A_override
   B_eff <- if (is.null(B_override)) BALMAR_B else B_override
   B_eff[, 4:6] <- B_eff[, 4:6] * env_beta_mult
+  # Persistent Eastern Baltic cod collapse scales herring-prey coupling (a_{ch}) and salinity forcing (b_{c,S})
+  # while keeping cod persistence (a_{cc}) intact, trapping spawning biomass below Blim under cod_prod_mult = 0.22.
   if (cod_prod_mult != 1.0) {
     A_eff[3, 2] <- A_eff[3, 2] * cod_prod_mult
     B_eff[3, 6] <- B_eff[3, 6] * cod_prod_mult
@@ -118,8 +133,12 @@ simulate_biomass <- function(X, Td = 0, Sd = 0, t_max = 80, eps_mat = NULL,
 
   ret <- matrix(0, ncol = ncol(utot), nrow = 3)
   ret[, 1] <- if (is.null(x0_override)) BALMAR_NZERO else as.numeric(x0_override)
+  stopifnot(length(ret[, 1]) == 3, all(is.finite(ret[, 1])), all(ret[, 1] >= 0))
   F_coal <- c(sum(X[1:3]), sum(X[4:6]), sum(X[7:9]))
 
+  # State recursion Eq. (1): t = 0..t_max-1 (R column index j = 1..t_max updates column j + 1).
+  # In closed-loop hockey-stick mode, strategic fishing scales linearly with SSB / Btrigger below trigger biomass.
+  # Soft-recovery refuge replaces hard max(0, z) with smooth positive floor s_eps(z) = 0.5*(z + sqrt(z^2 + 4*eps^2)).
   for (j in seq_len(t_max)) {
     if (hcr_mode == "hockey_stick" && (j >= 2 || u0_mode == "endogenous")) {
       ssb_j <- BALMAR_KAPPA * ret[, j]
@@ -139,6 +158,9 @@ simulate_biomass <- function(X, Td = 0, Sd = 0, t_max = 80, eps_mat = NULL,
   ssb
 }
 
+# Compute annual national landings (kg), fleet profits (EUR), and discounted NPVs (EUR) via Eqs. (4)-(6).
+# All 81 periods t = 0..t_max enter discounting with factor (1 + delta_n)^-t across both pelagic and demersal
+# fleets. Cost multipliers cmult = (1 - sigma_n) implement operating-cost inflation or subsidies (Eq. (11)).
 compute_fleet_series <- function(ssb, X, t_max = 80, cost_mode = "effort_share",
                                  discount_override = NULL, price_override = NULL, cost_mult = NULL,
                                  F_other = c(0, 0, 0),
@@ -168,6 +190,8 @@ compute_fleet_series <- function(ssb, X, t_max = 80, cost_mode = "effort_share",
   Fh <- X[4:6]
   Fc <- X[7:9]
 
+  # Total stock catch (kg) conserving physical biomass: baseline Baranov without natural mortality (Eq. (4)),
+  # competing-risks Baranov with ICES natural mortality M = (0.35, 0.25, 0.20), or MAR removal-consistent cap.
   calc_tot_catch <- function(ssb_vec, F_tot_val, sp_idx) {
     if (length(F_tot_val) == 1) {
       if (F_tot_val <= 0) return(rep(0, length(ssb_vec)))
@@ -195,6 +219,9 @@ compute_fleet_series <- function(ssb, X, t_max = 80, cost_mode = "effort_share",
     }
   }
 
+  # Mixed-pelagic annual expenditure (EUR/yr): baseline effort-share cost C(Fs, Fh) = (a*Fs^2 + b*Fh^2)/(Fs + Fh)
+  # (Eq. (5), rank-one PSD Hessian Eq. (A.5)) prices active fishing even when one stock hits zero, removing
+  # costless depletion optima. Alternatives test independent additive costs and strictly convex congestion costs.
   calc_pel_cost <- function(Fs_val, Fh_val, cm_val) {
     a_pel <- ECON_CT / ECON_QT
     b_pel <- ECON_CE / ECON_QE
@@ -259,6 +286,8 @@ compute_fleet_series <- function(ssb, X, t_max = 80, cost_mode = "effort_share",
     }
     pel_profit <- pel_rev - pel_cost
 
+    # Demersal cod profit (Eq. (6)): quadratic landings-to-biomass cost scales as kg^2 / kg = kg * (EUR/kg) = EUR,
+    # vanishing cleanly when cod spawning biomass is zero.
     cod_rev <- Lc * prices$cod[[cc]]
     cod_c_cc <- if (length(cod_c) == 1) as.numeric(cod_c) else cod_c[[cc]]
     cod_cost <- ifelse(ssb[3, ] > 0, cmult[[cc]] * cod_c_cc * ((Lc^2) / as.numeric(ssb[3, ])), 0)
@@ -287,6 +316,8 @@ compute_fleet_series <- function(ssb, X, t_max = 80, cost_mode = "effort_share",
   out_list
 }
 
+# Unified coalition objective summing national NPVs over coalition block i, minus a quadratic penalty
+# whenever enforced spawning-biomass floors Blim_kg are breached from year Blim_start_yr (t = 10..t_max) onward.
 Prof <- function(X, i, x = NULL, Tdif = 2, Sdif = -1, t_max = 80, cost_mode = "effort_share",
                  discount_override = NULL, eps_mat = NULL, T_anom_vec = NULL, S_anom_vec = NULL,
                  x0_override = NULL, price_override = NULL, cost_mult = NULL,
